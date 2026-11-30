@@ -3,7 +3,10 @@ import { useState } from 'react';
 
 import { m } from '#/paraglide/messages';
 import { translationShortCode } from '../../lib/bible/manifests';
-import { readRecentTranslations } from '../../lib/bible/source';
+import {
+  readRecentTranslations,
+  storeTranslationId,
+} from '../../lib/bible/source';
 import type { BookId } from '../../lib/bible/verse';
 import { TranslationManagerDialog } from '../settings/TranslationManagerDialog';
 import cls from './ReaderTranslationSelect.module.css';
@@ -28,7 +31,8 @@ export function ReaderTranslationSelect({
   const changeTranslation = useSelectTranslation({
     bookId,
     chapter,
-    onChange({ book, chapter: nextChapter }) {
+    onChange({ translation, book, chapter: nextChapter }) {
+      storeTranslationId(translation);
       setAnnouncement(
         book !== bookId || nextChapter !== chapter
           ? m.translation_location_changed()

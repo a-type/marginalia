@@ -42,6 +42,8 @@ afterEach(() => vi.clearAllMocks());
 
 it('waits for the selected translation download before opening its reading tab', async () => {
   const translation = builtinTranslations[0];
+  const savedTranslation = localStorage.getItem('margins:translation');
+  localStorage.setItem('margins:translation', 'eng_asv');
   let resolveDownload!: () => void;
   downloadTranslation.mockImplementation(
     () =>
@@ -74,6 +76,7 @@ it('waits for the selected translation download before opening its reading tab',
       .toHaveTextContent('Downloading');
     expect(downloadTranslation).toHaveBeenCalledWith(translation.id);
     expect(addTab).not.toHaveBeenCalled();
+    expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
 
     resolveDownload();
     await expect.poll(() => addTab.mock.calls.length).toBe(1);
@@ -82,9 +85,13 @@ it('waits for the selected translation download before opening its reading tab',
       book: 'MAT',
       chapter: 1,
     });
+    expect(localStorage.getItem('margins:translation')).toBe(translation.id);
   } finally {
     root.unmount();
     container.remove();
     client.clear();
+    if (savedTranslation === null)
+      localStorage.removeItem('margins:translation');
+    else localStorage.setItem('margins:translation', savedTranslation);
   }
 });

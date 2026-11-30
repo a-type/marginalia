@@ -13,6 +13,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { builtinTranslations } from '../../lib/bible/manifests';
+import { storeTranslationId } from '../../lib/bible/source';
 import { downloadTranslation } from '../../lib/bible/translation-jobs';
 import { translationsQueryOptions } from '../../queries/translations';
 import { useAddReadingTab } from '../app/readingTabs';
@@ -31,6 +32,7 @@ export function TranslationRecommendations() {
     mutationFn: (translation: { id: string; title: string }) =>
       downloadTranslation(translation.id),
     onSuccess: (_, translation) => {
+      storeTranslationId(translation.id);
       setSelected(undefined);
       addTab({
         translation: translation.id,

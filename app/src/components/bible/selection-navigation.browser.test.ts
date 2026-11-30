@@ -22,6 +22,7 @@ import type * as TranslationQueries from '../../queries/translations';
 import { AnnotationView } from '../annotations/AnnotationView';
 import { BibleSearch } from '../search/BibleSearch';
 import { useSelectTranslation } from './useSelectTranslation';
+import { ReaderTranslationSelect } from './ReaderTranslationSelect';
 
 const { fetchManifest, fetchSource } = vi.hoisted(() => ({
   fetchManifest: vi.fn(),
@@ -132,6 +133,59 @@ async function renderNavigation(
 }
 
 describe('selection navigation', () => {
+  it.each([false, true])(
+    'sets the active translation only after a successful switcher selection (failure: %s)',
+    async (fails) => {
+      const savedTranslation = localStorage.getItem('margins:translation');
+      const savedRecent = localStorage.getItem('margins:recent-translations');
+      localStorage.setItem('margins:translation', 'eng_asv');
+      localStorage.setItem(
+        'margins:recent-translations',
+        JSON.stringify([{ id: 'eng_other', title: 'Other translation' }]),
+      );
+      if (fails) fetchManifest.mockRejectedValue(new Error('Unavailable'));
+      else
+        fetchManifest.mockResolvedValue({
+          id: 'eng_other',
+          title: 'Other translation',
+          books: [{ id: 'JHN', title: 'John', chapters: 3 }],
+        });
+      fetchSource.mockResolvedValue('\\id JHN\n\\c 3\n\\p \\v 2 Two');
+      const view = await renderNavigation(
+        '/eng_test/JHN/3',
+        null,
+        undefined,
+        createElement(ReaderTranslationSelect, {
+          bookId: 'JHN',
+          chapter: 3,
+          translationId: 'eng_test',
+          title: 'Test',
+        }),
+      );
+      try {
+        await page.getByRole('combobox', { name: 'Translation' }).click();
+        await page.getByRole('option', { name: 'Other translation' }).click();
+        if (fails) {
+          await expect.element(page.getByRole('alert')).toBeVisible();
+          expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
+        } else {
+          await expect
+            .poll(() => localStorage.getItem('margins:translation'))
+            .toBe('eng_other');
+          expect(view.router.state.location.pathname).toBe('/eng_other/JHN/3');
+        }
+      } finally {
+        view.cleanup();
+        if (savedTranslation === null)
+          localStorage.removeItem('margins:translation');
+        else localStorage.setItem('margins:translation', savedTranslation);
+        if (savedRecent === null)
+          localStorage.removeItem('margins:recent-translations');
+        else localStorage.setItem('margins:recent-translations', savedRecent);
+      }
+    },
+  );
+
   it.each([undefined, 'ENG_TEST', 'bad code', 'eng_missing'])(
     'does not show a source translation note for %s',
     async (translation) => {
@@ -182,6 +236,8 @@ describe('selection navigation', () => {
 
   it('shows the source translation and switches the current tab while keeping the open annotation', async () => {
     const savedTabs = localStorage.getItem('margins:reading-tabs');
+    const savedTranslation = localStorage.getItem('margins:translation');
+    localStorage.setItem('margins:translation', 'eng_asv');
     localStorage.removeItem('margins:reading-tabs');
     const tab = createReadingTab('eng_test', {
       bookId: 'JHN',
@@ -234,6 +290,7 @@ describe('selection navigation', () => {
         annotation: 'note',
       });
       expect(view.router.state.location.state.activeReadingTabId).toBe(tab.id);
+      expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
       await expect
         .element(page.getByText('Annotated from Other translation'))
         .not.toBeInTheDocument();
@@ -241,6 +298,9 @@ describe('selection navigation', () => {
       view.cleanup();
       if (savedTabs === null) localStorage.removeItem('margins:reading-tabs');
       else localStorage.setItem('margins:reading-tabs', savedTabs);
+      if (savedTranslation === null)
+        localStorage.removeItem('margins:translation');
+      else localStorage.setItem('margins:translation', savedTranslation);
     }
   });
 

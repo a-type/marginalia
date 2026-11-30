@@ -80,6 +80,11 @@ Rebuild the production app image as well after changing lexicon schemas.
 
 The app supports multiple reading tabs, each with different locations or translations.
 
+The active translation preference changes only through the reader's translation
+switcher or the initial first-time setup. Opening or revisiting a tab in another
+translation, including a lectionary link or an annotation's source translation,
+does not change that preference.
+
 Each tab shows the entire Bible translation as a scrollable text, loading and unloading chapters as the user scrolls. When a new chapter becomes the most visible in the viewport, the URL is updated to reference that chapter, as well as the UI. This doesn't actually change the underlying route, it uses [route masking](https://tanstack.com/router/latest/docs/guide/route-masking), which updates the browser's URL without changing the active router state.
 
 Additionally, scroll position is tracked. As a user scrolls down through a chapter, if the tab is left and returned to - or the page is refreshed - the viewport should be in the same place within the text. "Same place" means not a physical scroll position, but a position within a given chapter - best represented as a percentage from the beginning of the chapter. Storing scroll position isn't put in the URL and doesn't cause any re-rendering. It isn't restored when sharing a link, but is when refreshing the page.

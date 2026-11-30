@@ -265,6 +265,41 @@ async function renderReader(
 }
 
 describe('multi-chapter reader', () => {
+  it('keeps the active translation when opening and revisiting tabs in other translations', async () => {
+    const savedTranslation = localStorage.getItem('margins:translation');
+    const savedTabs = localStorage.getItem('margins:reading-tabs');
+    localStorage.setItem('margins:translation', 'eng_asv');
+    localStorage.removeItem('margins:reading-tabs');
+    const tab = createReadingTab('eng_test', { bookId: 'GEN', chapter: 1 });
+    const view = await renderReader('', tab.id);
+    try {
+      expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
+      const other = createReadingTab('eng_other', {
+        bookId: 'EXO',
+        chapter: 1,
+        pericope: 'EXO/1:1',
+      });
+      await view.router.navigate(getReadingTabDestination(other));
+      await expect
+        .element(page.getByRole('combobox', { name: 'Translation' }))
+        .toHaveTextContent('OTH');
+      expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
+      expect(readReadingTabsState().tabs[1].translationId).toBe('eng_other');
+      await view.router.navigate(getReadingTabDestination(tab));
+      await expect
+        .element(page.getByRole('combobox', { name: 'Translation' }))
+        .toHaveTextContent('TES');
+      expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
+    } finally {
+      await view.cleanup();
+      if (savedTranslation === null)
+        localStorage.removeItem('margins:translation');
+      else localStorage.setItem('margins:translation', savedTranslation);
+      if (savedTabs === null) localStorage.removeItem('margins:reading-tabs');
+      else localStorage.setItem('margins:reading-tabs', savedTabs);
+    }
+  });
+
   it('keeps a discontinuous cross-book pericope underlined independently of selection and tab navigation', async () => {
     const savedTabs = localStorage.getItem('margins:reading-tabs');
     localStorage.removeItem('margins:reading-tabs');

@@ -20,10 +20,7 @@ import {
   storeReadingTabScrollPosition,
 } from '../../lib/bible/reading-tabs';
 import type { TranslationManifest } from '../../lib/bible/source';
-import {
-  rememberTranslation,
-  storeTranslationId,
-} from '../../lib/bible/source';
+import { rememberTranslation } from '../../lib/bible/source';
 import type { VerseId } from '../../lib/bible/verse';
 import { parseVerseId } from '../../lib/bible/verse';
 import type { ChapterHighlightSnapshot } from '../../lib/highlights/collections';
@@ -746,7 +743,6 @@ function useStoreBibleReaderLocation(
       selection,
       annotation,
     );
-    storeTranslationId(translationId);
     rememberTranslation({ id: translationId, title: translationTitle });
   }, [
     activeReadingTabId,
