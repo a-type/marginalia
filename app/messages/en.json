@@ -47,6 +47,7 @@
   "session_recovery_later": "Not now",
   "session_recovery_error": "We couldn't sign you in again. Allow pop-ups for Margins and try again.",
   "bible_book_label": "Book",
+  "bible_next_pericope_group": "Go to next passage",
   "translation_label": "Translation",
   "translations_title": "Translations",
   "translation_catalog_title": "Fetch Bible translations",

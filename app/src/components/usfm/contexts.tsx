@@ -1,5 +1,10 @@
 import { createContext, useContext } from 'react';
 import type { BookId, VerseId } from '../../lib/bible/verse';
+import type { USFMMarkerNode } from './types';
+
+export const LastVerseSegmentsContext = createContext<
+  ReadonlySet<USFMMarkerNode> | undefined
+>(undefined);
 
 export const BookIdContext = createContext<BookId | null>(null);
 export function BookIdProvider({

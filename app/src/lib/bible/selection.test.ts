@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getDiscontinuousVerseLinks,
   normalizeVerseSelection,
   parseVerseSelection,
   resolveVerseSelection,
@@ -86,5 +87,39 @@ describe('verse selection search value', () => {
     expect(selectionBookRanges('GEN/50:1,GEN/50:2')).toEqual([
       { start: 'GEN', end: 'GEN' },
     ]);
+  });
+
+  it('links only gaps between resolved verse groups, including skipped books', () => {
+    const manifest: TranslationManifest = {
+      id: 'test',
+      title: 'Test',
+      books: [
+        { id: 'GEN', title: 'Genesis', chapters: 1 },
+        { id: 'EXO', title: 'Exodus', chapters: 1 },
+        { id: 'LEV', title: 'Leviticus', chapters: 1 },
+      ],
+    };
+    const available: VerseId[] = [
+      'GEN/1:1',
+      'GEN/1:2',
+      'GEN/1:4',
+      'GEN/1:5',
+      'LEV/1:1',
+    ];
+    const selected = resolveVerseSelection(
+      'GEN/1:1-GEN/1:2,GEN/1:2,GEN/1:5,LEV/1:1',
+      available,
+    );
+    expect([
+      ...getDiscontinuousVerseLinks(selected, available, manifest),
+    ]).toEqual([
+      ['GEN/1:2', 'GEN/1:5'],
+      ['GEN/1:5', 'LEV/1:1'],
+    ]);
+    expect(
+      getDiscontinuousVerseLinks(available.slice(0, 3), available, manifest)
+        .size,
+    ).toBe(0);
+    expect(getDiscontinuousVerseLinks([], available, manifest).size).toBe(0);
   });
 });

@@ -41,7 +41,11 @@ import { AnnotatedBibleChapter } from './AnnotatedBibleChapter';
 import cls from './BibleReader.module.css';
 import { BibleReaderLocation } from './BibleReaderLocation';
 import type { ReadingScrollPosition } from './ContinuousChaptersController';
-import { PericopeProvider, usePericopeVerseIds } from './Pericope';
+import {
+  PericopeNavigationContext,
+  PericopeProvider,
+  usePericopeVerseIds,
+} from './Pericope';
 import { useContinuousChapters } from './useContinuousChapters';
 
 const readerRoute = getRouteApi('/$translation/$book/$chapter');
@@ -112,7 +116,10 @@ function BibleReaderContent({
     }),
   });
   const readerSearch = { ...search, verses: selection };
-  const [annotationTarget, setAnnotationTarget] = useState<VerseId>();
+  const [verseTarget, setVerseTarget] = useState<{
+    id: VerseId;
+    focus: boolean;
+  }>();
   const scrollThumbRef = useRef<HTMLDivElement>(null);
   const savedTab =
     typeof window === 'undefined'
@@ -169,45 +176,44 @@ function BibleReaderContent({
   });
   const readingScrollPositionRef = useRef(getScrollPosition);
   readingScrollPositionRef.current = getScrollPosition;
-  const annotationLocation = annotationTarget
-    ? parseVerseId(annotationTarget)
-    : undefined;
-  const annotationChapterInWindow =
-    annotationLocation !== undefined &&
+  const targetLocation = verseTarget ? parseVerseId(verseTarget.id) : undefined;
+  const targetChapterInWindow =
+    targetLocation !== undefined &&
     chapters.some(
       (chapter) =>
-        chapter.bookId === annotationLocation.bookId &&
-        chapter.chapter === annotationLocation.chapter,
+        chapter.bookId === targetLocation.bookId &&
+        chapter.chapter === targetLocation.chapter,
     );
-  const annotationChapterLoaded =
-    annotationLocation !== undefined &&
-    annotationChapterInWindow &&
-    getSource(annotationLocation.bookId).data !== undefined;
+  const targetChapterLoaded =
+    targetLocation !== undefined &&
+    targetChapterInWindow &&
+    getSource(targetLocation.bookId).data !== undefined;
   useLayoutEffect(() => {
-    if (!annotationTarget || !annotationLocation) return;
-    if (!annotationChapterInWindow) {
-      goTo(annotationLocation);
+    if (!verseTarget || !targetLocation) return;
+    if (!targetChapterInWindow) {
+      goTo(targetLocation);
       return;
     }
-    if (!annotationChapterLoaded) return;
+    if (!targetChapterLoaded) return;
     const frame = requestAnimationFrame(() => {
-      const verse = document.getElementById(`verse-${annotationTarget}`);
+      const verse = document.getElementById(`verse-${verseTarget.id}`);
       if (verse && contentRef.current?.contains(verse)) {
         verse.scrollIntoView({ block: 'center' });
+        if (verseTarget.focus) verse.focus({ preventScroll: true });
       } else {
-        logger.warn('Annotation verse is unavailable in the reader', {
-          verseId: annotationTarget,
+        logger.warn('Target verse is unavailable in the reader', {
+          verseId: verseTarget.id,
         });
       }
-      setAnnotationTarget(undefined);
+      setVerseTarget(undefined);
     });
     return () => cancelAnimationFrame(frame);
   }, [
-    annotationTarget,
-    annotationLocation?.bookId,
-    annotationLocation?.chapter,
-    annotationChapterInWindow,
-    annotationChapterLoaded,
+    verseTarget,
+    targetLocation?.bookId,
+    targetLocation?.chapter,
+    targetChapterInWindow,
+    targetChapterLoaded,
     goTo,
     contentRef,
   ]);
@@ -345,12 +351,16 @@ function BibleReaderContent({
                         {m.bible_loading()}
                       </p>
                     ) : (
-                      <ReaderChapter
-                        location={chapter}
-                        source={chapterSource.data}
-                        accountDid={accountDid}
-                        userQueryIsSuccess={userDidQuery.isSuccess}
-                      />
+                      <PericopeNavigationContext
+                        value={(id) => setVerseTarget({ id, focus: true })}
+                      >
+                        <ReaderChapter
+                          location={chapter}
+                          source={chapterSource.data}
+                          accountDid={accountDid}
+                          userQueryIsSuccess={userDidQuery.isSuccess}
+                        />
+                      </PericopeNavigationContext>
                     )}
                   </section>
                 );
@@ -392,7 +402,7 @@ function BibleReaderContent({
       </section>
       <AnnotationPane
         accountDid={accountDid}
-        onOpenVerse={setAnnotationTarget}
+        onOpenVerse={(id) => setVerseTarget({ id, focus: false })}
         className={cls.annotationPane}
       />
     </div>
