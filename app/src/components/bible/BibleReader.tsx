@@ -198,7 +198,17 @@ function BibleReaderContent({
     const frame = requestAnimationFrame(() => {
       const verse = document.getElementById(`verse-${verseTarget.id}`);
       if (verse && contentRef.current?.contains(verse)) {
-        verse.scrollIntoView({ block: 'center' });
+        verse.scrollIntoView(
+          verseTarget.focus
+            ? {
+                block: 'start',
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                  .matches
+                  ? 'instant'
+                  : 'smooth',
+              }
+            : { block: 'center' },
+        );
         if (verseTarget.focus) verse.focus({ preventScroll: true });
       } else {
         logger.warn('Target verse is unavailable in the reader', {

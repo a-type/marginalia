@@ -395,53 +395,75 @@ describe('multi-chapter reader', () => {
     }
   });
 
-  it('links only the ends of discontinuous groups, after the last verse continuation', async () => {
-    const pericope = 'GEN/1:1-GEN/1:2,GEN/1:2,GEN/1:4,GEN/1:6';
-    const readerSources = [
-      {
-        bookId: 'GEN',
-        source:
-          '\\id GEN\n\\c 1\n\\p\n\\v 1 One. \\v 2a Two a.\n\\q1 Two continuation.\n\\q2 \\v 2b Two b.\n\\q1 Final continuation.\n\\p \\v 3 Three. \\v 4 Four. \\v 5 Five. \\v 6 Six.',
-      },
-    ];
-    const scrollIntoView = vi
-      .spyOn(Element.prototype, 'scrollIntoView')
-      .mockImplementation(() => {});
-    const view = await renderReader(
-      '',
-      undefined,
-      ['GEN'],
-      `/eng_test/GEN/1?pericope=${encodeURIComponent(pericope)}`,
-      false,
-      '',
-      manifest,
-      false,
-      readerSources,
-    );
-    try {
-      await expect
-        .poll(() => view.container.querySelectorAll('[data-pericope]').length)
-        .toBe(7);
-      const buttons = view.container.querySelectorAll<HTMLButtonElement>(
-        'button[aria-label="Go to next passage"]',
+  it.each([
+    ['smooth', false],
+    ['instant', true],
+  ] as const)(
+    'links discontinuous groups after the last verse continuation with %s scrolling',
+    async (behavior, reducedMotion) => {
+      const pericope = 'GEN/1:1-GEN/1:2,GEN/1:2,GEN/1:4,GEN/1:6';
+      const readerSources = [
+        {
+          bookId: 'GEN',
+          source:
+            '\\id GEN\n\\c 1\n\\p\n\\v 1 One. \\v 2a Two a.\n\\q1 Two continuation.\n\\q2 \\v 2b Two b.\n\\q1 Final continuation.\n\\p \\v 3 Three. \\v 4 Four. \\v 5 Five. \\v 6 Six.',
+        },
+      ];
+      const scrollIntoView = vi
+        .spyOn(Element.prototype, 'scrollIntoView')
+        .mockImplementation(() => {});
+      const matchMedia = window.matchMedia.bind(window);
+      const mediaQuery = vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation((query) => {
+          const result = matchMedia(query);
+          if (query === '(prefers-reduced-motion: reduce)') {
+            Object.defineProperty(result, 'matches', { value: reducedMotion });
+          }
+          return result;
+        });
+      const view = await renderReader(
+        '',
+        undefined,
+        ['GEN'],
+        `/eng_test/GEN/1?pericope=${encodeURIComponent(pericope)}`,
+        false,
+        '',
+        manifest,
+        false,
+        readerSources,
       );
-      expect(buttons).toHaveLength(2);
-      expect(buttons[0].previousElementSibling?.textContent).toContain(
-        'Final continuation.',
-      );
-      expect(buttons[1].previousElementSibling?.textContent).toContain('Four.');
-      const target = view.container.querySelector('[id="verse-GEN/1:4"]')!;
-      scrollIntoView.mockClear();
-      buttons[0].click();
-      await expect.poll(() => scrollIntoView.mock.contexts).toContain(target);
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
-      expect(document.activeElement).toBe(target);
-      expect(view.container.querySelector('[data-selected]')).toBeNull();
-    } finally {
-      await view.cleanup();
-      scrollIntoView.mockRestore();
-    }
-  });
+      try {
+        await expect
+          .poll(() => view.container.querySelectorAll('[data-pericope]').length)
+          .toBe(7);
+        const buttons = view.container.querySelectorAll<HTMLButtonElement>(
+          'button[aria-label="Go to next passage"]',
+        );
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0].previousElementSibling?.textContent).toContain(
+          'Final continuation.',
+        );
+        expect(buttons[1].previousElementSibling?.textContent).toContain(
+          'Four.',
+        );
+        const target = view.container.querySelector('[id="verse-GEN/1:4"]')!;
+        scrollIntoView.mockClear();
+        buttons[0].click();
+        await expect.poll(() => scrollIntoView.mock.contexts).toContain(target);
+        expect(scrollIntoView).toHaveBeenCalledWith({
+          block: 'start',
+          behavior,
+        });
+        expect(document.activeElement).toBe(target);
+        expect(view.container.querySelector('[data-selected]')).toBeNull();
+      } finally {
+        await view.cleanup();
+        mediaQuery.mockRestore();
+        scrollIntoView.mockRestore();
+      }
+    },
+  );
 
   it('opens the next pericope group outside the chapter window', async () => {
     const readerManifest = {
@@ -483,7 +505,10 @@ describe('multi-chapter reader', () => {
         .not.toBeNull();
       const target = view.container.querySelector('[id="verse-GEN/8:1"]')!;
       await expect.poll(() => scrollIntoView.mock.contexts).toContain(target);
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        block: 'start',
+        behavior: 'smooth',
+      });
       expect(document.activeElement).toBe(target);
       expect(view.container.querySelector('[data-selected]')).toBeNull();
     } finally {
