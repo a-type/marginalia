@@ -178,6 +178,8 @@
   "annotation_delete_confirm": "Delete this annotation?",
   "annotation_delete_description": "This will permanently delete the annotation from your account.",
   "annotation_highlight_only": "Highlight",
+  "annotation_share": "Share selected verses",
+  "annotation_share_error": "Unable to share the selected verses. Please try again.",
   "highlight_save_error": "Unable to sync highlight. Please try again.",
   "profile_setup_title": "Profile",
   "profile_setup_loading": "Loading your profile…",

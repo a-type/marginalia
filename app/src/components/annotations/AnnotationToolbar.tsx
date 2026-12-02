@@ -1,8 +1,11 @@
 import { Button, clsx, Icon, Text, toast } from '@a-type/ui';
 import { useDbClient, useLiveQuery } from '@tanstack/react-db';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 
 import { m } from '#/paraglide/messages';
+import { extractVerses } from '../../lib/bible/search';
+import { formatVerseRanges } from '../../lib/bible/selection';
 import type { VerseId } from '../../lib/bible/verse';
 import { getHighlightCollections } from '../../lib/highlights/collections';
 import { requestHighlightSync } from '../../lib/highlights/sync';
@@ -18,13 +21,42 @@ import {
 import cls from './AnnotationToolbar.module.css';
 import { useSelectedVerseIds } from './VerseSelection';
 
+const readerRoute = getRouteApi('/$translation/$book/$chapter');
+
 export function AnnotationToolbar({ className }: { className?: string }) {
   const selectedVerse = usePrimarySelectedVerseId();
   const selectedVerses = useSelectedVerseIds();
   const setSelectedVerse = useSetSelectedVerseId();
   const paneOpen = useIsAnnotationPaneActive();
+  const { manifest, sources } = readerRoute.useLoaderData();
 
   if (!selectedVerse || paneOpen) return null;
+
+  const verses = sources.flatMap((entry) =>
+    extractVerses(entry.source, entry.bookId),
+  );
+  const selectedVerseIds = new Set(selectedVerses);
+  const shareData = {
+    text: verses
+      .filter((verse) => selectedVerseIds.has(verse.id))
+      .map((verse) => verse.text)
+      .join(' '),
+    title: formatVerseRanges(
+      selectedVerses,
+      verses.map((verse) => verse.id),
+      manifest,
+    ),
+    url: '',
+  } satisfies ShareData;
+  const share = async () => {
+    try {
+      await navigator.share(shareData);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        toast.error(m.annotation_share_error());
+      }
+    }
+  };
 
   return (
     <div className={clsx(cls.toolbar, className)}>
@@ -41,6 +73,18 @@ export function AnnotationToolbar({ className }: { className?: string }) {
           <Text bold>α</Text>
         </Button.Icon>
       </InterlinearDialog>
+      <Button
+        size="small"
+        emphasis="ghost"
+        aria-label={m.annotation_share()}
+        disabled={
+          typeof navigator === 'undefined' ||
+          typeof navigator.share !== 'function'
+        }
+        onClick={share}
+      >
+        <Icon name="share" />
+      </Button>
       <div className={cls.divider} />
       <HighlightButton verseId={selectedVerse} />
       <Button
