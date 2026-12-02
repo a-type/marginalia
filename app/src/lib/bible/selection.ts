@@ -103,3 +103,27 @@ export function resolveVerseSelection(
     .sort(compare)
     .map(({ id }) => id);
 }
+
+export function getDiscontinuousVerseLinks(
+  verses: readonly VerseId[],
+  availableVerses: readonly VerseId[],
+  manifest: TranslationManifest,
+): Map<VerseId, VerseId> {
+  const positions = new Map(availableVerses.map((id, index) => [id, index]));
+  const links = new Map<VerseId, VerseId>();
+  for (let i = 0; i < verses.length - 1; i++) {
+    const current = verses[i];
+    const next = verses[i + 1];
+    const currentIndex = positions.get(current)!;
+    const nextIndex = positions.get(next)!;
+    const currentBook = parseVerseId(current).bookId;
+    const nextBook = parseVerseId(next).bookId;
+    const adjacentBooks =
+      currentBook === nextBook ||
+      manifest.books.findIndex((book) => book.id === nextBook) ===
+        manifest.books.findIndex((book) => book.id === currentBook) + 1;
+    if (!adjacentBooks || nextIndex !== currentIndex + 1)
+      links.set(current, next);
+  }
+  return links;
+}

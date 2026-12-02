@@ -38,6 +38,7 @@
   "current_locale": "Aktuelle Sprache: {locale}",
   "learn_router": "Paraglide JS lernen",
   "bible_book_label": "Buch",
+  "bible_next_pericope_group": "Zum nächsten Abschnitt",
   "translation_label": "Übersetzung",
   "translations_title": "Übersetzungen",
   "translation_catalog_title": "Fetch-Bible-Übersetzungen",
