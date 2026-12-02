@@ -122,6 +122,8 @@
   "bible_load_error": "Dieses Buch konnte nicht geladen werden.",
   "bible_chapter_unavailable": "Dieses Kapitel ist in dieser Übersetzung nicht verfügbar.",
   "interlinear_open": "Originaltext",
+  "web_search_verse": "Im Web nach diesem Vers suchen",
+  "web_search_provider_label": "Websuchanbieter",
   "interlinear_title": "Interlineartext in der Ursprungssprache",
   "interlinear_loading": "Originaltext wird geladen…",
   "interlinear_error": "Der Originaltext konnte nicht geladen werden. Überprüfe deine Verbindung und versuche es erneut.",
