@@ -1,5 +1,7 @@
 import { Fragment, useMemo } from 'react';
 
+import { parseVerseLabel } from '../../lib/bible/verse';
+import { LastVerseSegmentsContext } from './contexts';
 import { defaultUSFMComponents } from './default-components';
 import { parseUSFMCached } from './parser';
 import { selectChapter } from './select-chapter';
@@ -105,10 +107,29 @@ export function USFMRenderer({
     ...defaultUSFMComponents,
     ...componentOverrides,
   };
+  const lastSegments = new Map<string, USFMMarkerNode>();
+  function collectSegments(nodes: USFMNode[], chapterNumber = 0) {
+    for (const node of nodes) {
+      if (node.type !== 'marker') continue;
+      const currentChapter =
+        node.category === 'chapter' ? Number(node.argument) : chapterNumber;
+      const argument =
+        node.category === 'verse'
+          ? node.argument
+          : node.continuationVerseArgument;
+      const verse = argument && parseVerseLabel(argument);
+      if (currentChapter && verse)
+        lastSegments.set(`${currentChapter}:${verse}`, node);
+      collectSegments(node.children, currentChapter);
+    }
+  }
+  collectSegments(document.children);
 
   return (
     <div className={className}>
-      <RenderDocument document={document} components={components} />
+      <LastVerseSegmentsContext value={new Set(lastSegments.values())}>
+        <RenderDocument document={document} components={components} />
+      </LastVerseSegmentsContext>
     </div>
   );
 }

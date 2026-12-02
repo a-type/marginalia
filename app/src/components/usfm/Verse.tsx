@@ -1,6 +1,8 @@
 import { useDbClient, useLiveQuery } from '@tanstack/react-db';
-import { clsx } from '@a-type/ui';
+import { Button, Icon, clsx } from '@a-type/ui';
+import { use } from 'react';
 
+import { m } from '#/paraglide/messages';
 import {
   formatVerseAnchorName,
   formatVerseId,
@@ -12,14 +14,24 @@ import {
   useToggleVerseSelected,
   useVerseIncludedInOpenAnnotation,
 } from '../annotations/annotationPaneStore';
-import { useBookId, useChapterNumber, VerseIdProvider } from './contexts';
-import { usePericopeVerseIds } from '../bible/Pericope';
+import {
+  LastVerseSegmentsContext,
+  useBookId,
+  useChapterNumber,
+  VerseIdProvider,
+} from './contexts';
+import {
+  PericopeNavigationContext,
+  useNextPericopeVerse,
+  usePericopeVerseIds,
+} from '../bible/Pericope';
 import cls from './Verse.module.css';
 import type { USFMNodeComponentProps } from './types';
 
 export function Verse({
   argument,
   children,
+  node,
   isContinuation = false,
 }: USFMNodeComponentProps & { isContinuation?: boolean }) {
   const bookId = useBookId();
@@ -30,6 +42,9 @@ export function Verse({
   const verseId = formatVerseId(bookId, chapterNumber, verseNumber);
   const selected = useIsSelectedVerse(verseId);
   const inPericope = usePericopeVerseIds().includes(verseId);
+  const nextPericopeVerse = useNextPericopeVerse(verseId);
+  const navigatePericope = use(PericopeNavigationContext);
+  const lastSegments = use(LastVerseSegmentsContext);
   const includedInOpenAnnotation = useVerseIncludedInOpenAnnotation(verseId);
   const dbClient = useDbClient();
   const { data: highlights } = useLiveQuery(
@@ -88,6 +103,17 @@ export function Verse({
         )}
         {children}
       </span>
+      {nextPericopeVerse && navigatePericope && lastSegments?.has(node) && (
+        <Button
+          type="button"
+          size="small"
+          emphasis="ghost"
+          aria-label={m.bible_next_pericope_group()}
+          onClick={() => navigatePericope(nextPericopeVerse)}
+        >
+          <Icon name="arrowRight" />
+        </Button>
+      )}
     </VerseIdProvider>
   );
 }
