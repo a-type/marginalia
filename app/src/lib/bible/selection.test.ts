@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatVerseRanges,
   getDiscontinuousVerseLinks,
   normalizeVerseSelection,
   parseVerseSelection,
@@ -121,5 +122,35 @@ describe('verse selection search value', () => {
         .size,
     ).toBe(0);
     expect(getDiscontinuousVerseLinks([], available, manifest).size).toBe(0);
+  });
+
+  it('formats selected verses as human-readable contiguous ranges', () => {
+    const manifest: TranslationManifest = {
+      id: 'test',
+      title: 'Test',
+      books: [
+        { id: 'GEN', title: 'Genesis', chapters: 2 },
+        { id: 'MAT', title: 'Matthew', chapters: 1 },
+      ],
+    };
+    const available: VerseId[] = [
+      'GEN/1:1',
+      'GEN/1:2',
+      'GEN/2:1',
+      'MAT/1:5',
+      'MAT/1:6',
+      'MAT/1:7',
+    ];
+
+    expect(
+      formatVerseRanges(
+        ['GEN/1:1', 'GEN/1:2', 'MAT/1:5', 'MAT/1:6'],
+        available,
+        manifest,
+      ),
+    ).toBe('Genesis 1:1-2, Matthew 1:5-6');
+    expect(formatVerseRanges(['GEN/1:2', 'GEN/2:1'], available, manifest)).toBe(
+      'Genesis 1:2-2:1',
+    );
   });
 });

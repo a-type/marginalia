@@ -77,6 +77,11 @@ async function renderSelection(selection: string, source?: string) {
     }),
     loader: () => ({
       location: { bookId: 'JHN', chapter: 3 },
+      manifest: {
+        id: 'eng_webu',
+        title: 'World English Bible (Updated)',
+        books: [{ id: 'JHN', title: 'John', chapters: 4 }],
+      },
       sources: [
         {
           bookId: 'JHN',
@@ -144,6 +149,40 @@ async function renderSelection(selection: string, source?: string) {
 }
 
 describe('URL verse range selection', () => {
+  it('shares the selected verse ranges from the active translation', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      'navigator',
+      new Proxy(navigator, {
+        get(target, property, receiver) {
+          return property === 'share'
+            ? share
+            : Reflect.get(target, property, receiver);
+        },
+      }),
+    );
+    const view = await renderSelection(
+      'JHN/3:1-JHN/3:2,JHN/3:5-JHN/3:6',
+      String.raw`\c 3
+\p \v 1 First. \v 2 Second. \v 3 Third. \v 4 Fourth. \v 5 Fifth. \v 6 Sixth.`,
+    );
+    try {
+      await userEvent.click(
+        page.getByRole('button', {
+          name: 'Share selected verses',
+          exact: true,
+        }),
+      );
+      expect(share).toHaveBeenCalledWith({
+        text: 'First. Second. Fifth. Sixth.',
+        title: 'John 3:1-2, John 3:5-6',
+        url: '',
+      });
+    } finally {
+      await view.cleanup();
+    }
+  });
+
   it('toggles an existing highlight off and back on in yellow', async () => {
     localStorage.removeItem('margins.highlights.v1');
     const view = await renderSelection(

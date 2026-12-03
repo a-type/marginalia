@@ -104,6 +104,53 @@ export function resolveVerseSelection(
     .map(({ id }) => id);
 }
 
+export function formatVerseRanges(
+  verses: readonly VerseId[],
+  availableVerses: readonly VerseId[],
+  manifest: TranslationManifest,
+): string {
+  const positions = new Map(availableVerses.map((id, index) => [id, index]));
+  const ranges: VerseId[][] = [];
+
+  for (const verse of verses) {
+    const previous = ranges.at(-1)?.at(-1);
+    if (
+      previous &&
+      positions.get(verse) === (positions.get(previous) ?? -2) + 1
+    ) {
+      ranges.at(-1)!.push(verse);
+    } else {
+      ranges.push([verse]);
+    }
+  }
+
+  const formatVerse = (verseId: VerseId) => {
+    const verse = parseVerseId(verseId);
+    const title =
+      manifest.books.find((book) => book.id === verse.bookId)?.title ??
+      verse.bookId;
+    return `${title} ${verse.chapter}:${verse.verse}`;
+  };
+
+  return ranges
+    .map(([start, ...rest]) => {
+      const end = rest.at(-1);
+      if (!end) return formatVerse(start);
+      const first = parseVerseId(start);
+      const last = parseVerseId(end);
+      if (first.bookId !== last.bookId) {
+        return `${formatVerse(start)}-${formatVerse(end)}`;
+      }
+      const book =
+        manifest.books.find((entry) => entry.id === first.bookId)?.title ??
+        first.bookId;
+      return first.chapter === last.chapter
+        ? `${book} ${first.chapter}:${first.verse}-${last.verse}`
+        : `${book} ${first.chapter}:${first.verse}-${last.chapter}:${last.verse}`;
+    })
+    .join(', ');
+}
+
 export function getDiscontinuousVerseLinks(
   verses: readonly VerseId[],
   availableVerses: readonly VerseId[],

@@ -169,6 +169,8 @@
   "annotation_delete_confirm": "Diese Anmerkung löschen?",
   "annotation_delete_description": "Die Anmerkung wird dauerhaft aus deinem Konto gelöscht.",
   "annotation_highlight_only": "Markierung",
+  "annotation_share": "Ausgewählte Verse teilen",
+  "annotation_share_error": "Die ausgewählten Verse konnten nicht geteilt werden. Bitte versuche es erneut.",
   "highlight_save_error": "Markierung konnte nicht synchronisiert werden. Bitte versuche es erneut.",
   "profile_setup_title": "Profil",
   "profile_setup_loading": "Profil wird geladen…",
