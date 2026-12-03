@@ -10,6 +10,8 @@ import type { VerseId } from '../../lib/bible/verse';
 import { getHighlightCollections } from '../../lib/highlights/collections';
 import { requestHighlightSync } from '../../lib/highlights/sync';
 import { toggleHighlight } from '../../lib/highlights/toggle';
+import { getVerseWebSearchUrl } from '../../lib/webSearch';
+import { useWebSearchProvider } from '../../lib/useWebSearchProvider';
 import { currentUserDidQueryOptions } from '../../queries/user';
 import { InterlinearDialog } from '../bible/interlinear/InterlinearDialog';
 import { annotationPaneActions } from './annotationPaneState';
@@ -85,6 +87,7 @@ export function AnnotationToolbar({ className }: { className?: string }) {
       >
         <Icon name="share" />
       </Button>
+      <WebSearchButton verseIds={selectedVerses} />
       <div className={cls.divider} />
       <HighlightButton verseId={selectedVerse} />
       <Button
@@ -97,6 +100,27 @@ export function AnnotationToolbar({ className }: { className?: string }) {
         <Text>Comment</Text>
       </Button>
     </div>
+  );
+}
+
+function WebSearchButton({ verseIds }: { verseIds: readonly VerseId[] }) {
+  const [provider] = useWebSearchProvider();
+  return (
+    <Button
+      size="small"
+      emphasis="ghost"
+      aria-label={m.web_search_verse()}
+      render={
+        <a
+          href={getVerseWebSearchUrl(verseIds, provider)}
+          target="_blank"
+          rel="noopener noreferrer"
+        />
+      }
+      nativeButton={false}
+    >
+      <Icon name="globe" />
+    </Button>
   );
 }
 
