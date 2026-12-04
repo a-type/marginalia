@@ -1,5 +1,5 @@
 import { bookNames } from './bible/book-names';
-import type { VerseId } from './bible/verse';
+import type { BookId, VerseId } from './bible/verse';
 import { parseVerseId } from './bible/verse';
 
 export const webSearchProviders = {
@@ -23,7 +23,11 @@ export function isWebSearchProviderId(
 
 export function formatVerseReference(verseId: VerseId) {
   const { bookId, chapter, verse } = parseVerseId(verseId);
-  return `${bookNames[bookId]?.[0] ?? bookId} ${chapter}:${verse}`;
+  return `${formatChapterReference(bookId, chapter)}:${verse}`;
+}
+
+export function formatChapterReference(bookId: BookId, chapter: number) {
+  return `${bookNames[bookId]?.[0] ?? bookId} ${chapter}`;
 }
 
 /** Formats the first contiguous run of verses, e.g. "Genesis 1:1-5". */
@@ -52,5 +56,16 @@ export function getVerseWebSearchUrl(
   return (
     webSearchProviders[provider].url +
     encodeURIComponent(formatVerseSelectionReference(verseIds))
+  );
+}
+
+export function getChapterWebSearchUrl(
+  bookId: BookId,
+  chapter: number,
+  provider: WebSearchProviderId,
+) {
+  return (
+    webSearchProviders[provider].url +
+    encodeURIComponent(formatChapterReference(bookId, chapter))
   );
 }

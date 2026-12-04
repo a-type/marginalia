@@ -8,11 +8,18 @@ import {
   storeTranslationId,
 } from '../../lib/bible/source';
 import type { BookId } from '../../lib/bible/verse';
+import { useWebSearchProvider } from '../../lib/useWebSearchProvider';
+import {
+  getChapterWebSearchUrl,
+  getVerseWebSearchUrl,
+} from '../../lib/webSearch';
+import { useSelectedVerseIds } from '../annotations/VerseSelection';
 import { TranslationManagerDialog } from '../settings/TranslationManagerDialog';
 import cls from './ReaderTranslationSelect.module.css';
 import { useSelectTranslation } from './useSelectTranslation';
 
 const manageTranslationsOption = '__manage_translations__';
+const webSearchOption = '__web_search__';
 
 export function ReaderTranslationSelect({
   bookId,
@@ -28,6 +35,8 @@ export function ReaderTranslationSelect({
   const [announcement, setAnnouncement] = useState('');
   const [showTranslationManager, setShowTranslationManager] = useState(false);
   const [open, setOpen] = useState(false);
+  const selectedVerses = useSelectedVerseIds();
+  const [webSearchProvider] = useWebSearchProvider();
   const changeTranslation = useSelectTranslation({
     bookId,
     chapter,
@@ -53,6 +62,7 @@ export function ReaderTranslationSelect({
   const translationOptions = [
     ...recentTranslations.map((translation) => translation.id),
     manageTranslationsOption,
+    webSearchOption,
   ];
   const translationById = new Map(
     recentTranslations.map((translation) => [translation.id, translation]),
@@ -63,7 +73,12 @@ export function ReaderTranslationSelect({
     <>
       <Select
         items={translationOptions.map((id) => ({
-          label: translationById.get(id)?.title ?? id,
+          label:
+            id === manageTranslationsOption
+              ? m.translation_more()
+              : id === webSearchOption
+                ? m.web_search_open()
+                : (translationById.get(id)?.title ?? id),
           value: id,
         }))}
         modal={false}
@@ -78,6 +93,13 @@ export function ReaderTranslationSelect({
             setShowTranslationManager(true);
             return;
           }
+          if (value === webSearchOption) {
+            const url = selectedVerses.length
+              ? getVerseWebSearchUrl(selectedVerses, webSearchProvider)
+              : getChapterWebSearchUrl(bookId, chapter, webSearchProvider);
+            window.open(url, '_blank', 'noopener,noreferrer');
+            return;
+          }
           if (translationById.has(value)) changeTranslation.mutate(value);
         }}
       >
@@ -90,22 +112,28 @@ export function ReaderTranslationSelect({
           {translationShortId}
         </Select.Trigger>
         <Select.Content sideOffset={8} align="end" className={cls.content}>
-          {translationOptions.map((id) => (
+          {recentTranslations.map(({ id }) => (
             <Select.Item
               key={id}
               value={id}
-              className={
-                id === manageTranslationsOption ? cls.manageOption : cls.option
-              }
-              disabled={
-                id !== manageTranslationsOption && changeTranslation.isPending
-              }
+              className={cls.option}
+              disabled={changeTranslation.isPending}
             >
-              {id === manageTranslationsOption
-                ? m.translation_more()
-                : (translationById.get(id)?.title ?? id)}
+              {translationById.get(id)?.title ?? id}
             </Select.Item>
           ))}
+          <Select.Item
+            value={manageTranslationsOption}
+            className={cls.manageOption}
+          >
+            {m.translation_more()}
+          </Select.Item>
+          <Select.Separator />
+          <Select.Group>
+            <Select.Item value={webSearchOption}>
+              {m.web_search_open()}
+            </Select.Item>
+          </Select.Group>
         </Select.Content>
       </Select>
       {changeTranslation.error && (

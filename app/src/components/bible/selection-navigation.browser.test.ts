@@ -10,7 +10,7 @@ import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import {
   createReadingTab,
   storeReadingTabScrollPosition,
@@ -20,6 +20,7 @@ import type { AnnotationRecord } from '../../lib/annotations/collections';
 import type * as BibleSource from '../../lib/bible/source';
 import type * as TranslationQueries from '../../queries/translations';
 import { AnnotationView } from '../annotations/AnnotationView';
+import { VerseSelectionProvider } from '../annotations/VerseSelection';
 import { BibleSearch } from '../search/BibleSearch';
 import { useSelectTranslation } from './useSelectTranslation';
 import { ReaderTranslationSelect } from './ReaderTranslationSelect';
@@ -97,6 +98,12 @@ async function renderNavigation(
     loader: ({ params }) => ({
       location: { bookId: 'JHN' as const, chapter: 3 },
       translationId: params.translation,
+      sources: [
+        {
+          bookId: 'JHN',
+          source: '\\id JHN\n\\c 3\n\\p\n\\v 1 One\n\\v 2 Two\n\\v 3 Three',
+        },
+      ],
     }),
     component: () => reader ?? createElement(SwitchTranslation),
   });
@@ -133,6 +140,66 @@ async function renderNavigation(
 }
 
 describe('selection navigation', () => {
+  it.each([
+    {
+      selection: '?verses=JHN%2F3%3A1-JHN%2F3%3A3',
+      expected: 'John 3:1-3',
+    },
+    { selection: '', expected: 'John 4' },
+  ])(
+    'searches $expected from the translation selector',
+    async ({ selection, expected }) => {
+      const savedProvider = localStorage.getItem('margins:web-search-provider');
+      localStorage.setItem(
+        'margins:web-search-provider',
+        JSON.stringify('bing'),
+      );
+      const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+      const view = await renderNavigation(
+        `/eng_test/JHN/3${selection}`,
+        null,
+        undefined,
+        createElement(
+          VerseSelectionProvider,
+          null,
+          createElement(ReaderTranslationSelect, {
+            bookId: 'JHN',
+            chapter: 4,
+            translationId: 'eng_test',
+            title: 'Test',
+          }),
+        ),
+      );
+      try {
+        await page.getByRole('combobox', { name: 'Translation' }).click();
+        const option = page.getByRole('option', { name: 'Search the web' });
+        await expect.element(option).toBeVisible();
+        const options = document.querySelectorAll('[role="option"]');
+        expect(options[options.length - 1]?.textContent).toContain(
+          'Search the web',
+        );
+        if (selection) {
+          await option.click();
+        } else {
+          await userEvent.keyboard('{End}{Enter}');
+        }
+        expect(open).toHaveBeenCalledWith(
+          `https://www.bing.com/search?q=${encodeURIComponent(expected)}`,
+          '_blank',
+          'noopener,noreferrer',
+        );
+        expect(view.router.state.location.pathname).toBe('/eng_test/JHN/3');
+        await expect.element(option).not.toBeInTheDocument();
+      } finally {
+        view.cleanup();
+        open.mockRestore();
+        if (savedProvider === null)
+          localStorage.removeItem('margins:web-search-provider');
+        else localStorage.setItem('margins:web-search-provider', savedProvider);
+      }
+    },
+  );
+
   it.each([false, true])(
     'sets the active translation only after a successful switcher selection (failure: %s)',
     async (fails) => {

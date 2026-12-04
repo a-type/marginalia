@@ -135,6 +135,7 @@
   "bible_chapter_unavailable": "This chapter is not available in this translation.",
   "interlinear_open": "Original text",
   "web_search_verse": "Search the web for this verse",
+  "web_search_open": "Search the web",
   "web_search_provider_label": "Web search provider",
   "interlinear_title": "Original-language interlinear",
   "interlinear_loading": "Loading original text…",
