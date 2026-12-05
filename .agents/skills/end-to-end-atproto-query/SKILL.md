@@ -2,20 +2,20 @@
 name: end-to-end-atproto-query
 description: >
   Create or change an end-to-end ATProto query in Margins. Use when adding a
-  query lexicon or wiring a query through HappyView Lua, provisioning, server
-  functions, and TanStack React Query queryOptions.
+  query lexicon or wiring a query through HappyView TypeScript, provisioning,
+  server functions, and TanStack React Query queryOptions.
 ---
 
 # End-to-End ATProto Query Workflow
 
 Use this workflow when a query must be available through Margins's HappyView
-XRPC service and consumed by the application. Keep the lexicon, Lua result,
+XRPC service and consumed by the application. Keep the lexicon, script result,
 server function, and React Query result shape aligned.
 
 ## 1. Trace The Existing Pattern
 
 - Read the relevant record lexicon, a nearby query lexicon, and the closest
-  implementation in `happyview/lua/`, `src/lib/`, `src/queries/`, and
+  implementation in `happyview/typescript/`, `src/lib/`, `src/queries/`, and
   `scripts/provision-happyview.mjs`.
 - Confirm whether the query is caller-scoped or public, which collection it
   reads, and the exact records or response shape its caller expects.
@@ -29,35 +29,36 @@ server function, and React Query result shape aligned.
 - Declare every accepted parameter and the output record/object shape in the
   lexicon. Use the actual wire casing and ATProto formats used by the records.
 - If the query takes no inputs, define the query without inventing parameters;
-  rely on `caller_did` for authenticated caller scope when appropriate.
+  rely on `ctx.caller_did` for authenticated caller scope when appropriate.
 - Regenerate TypeScript with `pnpm lexicons`. Never hand-edit `src/lexicons/`.
 
-## 3. Implement The HappyView Lua Query
+## 3. Implement The HappyView TypeScript Query
 
-- Add a Lua file under `happyview/lua/` with a `handle()` function. The script
-  ID used at provisioning must be `xrpc.query:<lexicon-nsid>`.
-- Use HappyView's `caller_did` for authenticated caller scope. Return the
+- Add a TypeScript file under `happyview/typescript/` with a default-exported
+  `handle(input, ctx)` function. The script ID used at provisioning must be
+  `xrpc.query:<lexicon-nsid>`.
+- Use HappyView's `ctx.caller_did` for authenticated caller scope. Return the
   lexicon-compatible empty result for unauthenticated callers when that is the
   established behavior; never accept a caller DID parameter as authorization.
-- Read records with `db.query`, using the target collection and validated
-  lexicon parameters. Page through all results when the query contract requires
-  all records: use a bounded page limit, advance the cursor, and reject a
-  repeated cursor.
-- Return a records envelope using `toarray(records)` where the XRPC client
-  expects record pages. Validate inputs before using them in query filters or
-  SQL. Do not concatenate untrusted values into raw SQL.
+- Import `happyview.db` and read records using `db.records(collection)`, with
+  validated lexicon parameters. Page through all results when the query contract
+  requires all records: use a bounded page limit, advance the cursor, and reject
+  a repeated cursor.
+- Library reads return envelopes with the body in `record`; flatten each into
+  `{ ...record, uri }` when the XRPC client expects flat records. Return
+  JavaScript arrays for record pages. Validate inputs before using them in query
+  filters or SQL. Do not concatenate untrusted values into raw SQL.
 - Keep the returned fields and record validation consistent with the generated
   lexicon and the TypeScript server function.
 
 ## 4. Register Provisioning
 
-Update `scripts/provision-happyview.mjs` in both places needed by the query:
+Update `scripts/provision-happyview.mjs`:
 
-- Add `[queryNsid, targetCollection]` to `queryTargets` when the query must be
-  associated with an indexed collection. Use the exact collection read by the
-  script.
-- Add a `scripts` entry with ID `xrpc.query:<queryNsid>`, the Lua filename, and
-  a useful description.
+- Add a `scripts` entry with ID `xrpc.query:<queryNsid>`, the TypeScript
+  filename, and a useful description.
+- Name the collection in the script. v3 has no `target_collection`, and a list
+  query without a script returns 501.
 
 The provisioning loop installs both lexicons and scripts. Do not manually
 register the query elsewhere unless the current HappyView setup requires an
@@ -99,8 +100,6 @@ live service unless explicitly requested.
 - Run `pnpm lexicons` after lexicon edits, focused Vitest tests, `pnpm lint`, and
   `pnpm check` for changed files or the repository as appropriate. Run
   `pnpm build` for changes that affect server/client boundaries.
-- Run a Lua syntax check if a Lua interpreter or project checker is available.
-  If none is installed, state that limitation rather than claiming the script
-  was syntax-checked.
-- Review that the lexicon NSID, provisioning target, script ID, Lua collection,
+- Run `pnpm happyview:check` to type-check and test the TypeScript scripts.
+- Review that the lexicon NSID, script ID, TypeScript collection,
   server query call, and React Query key all describe the same query.

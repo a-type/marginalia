@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const lexiconsDirectory = join(projectRoot, 'packages/atproto/lexicons');
-const scriptsDirectory = join(projectRoot, 'happyview', 'lua');
+const scriptsDirectory = join(projectRoot, 'happyview', 'typescript');
 const baseUrl = process.env.HAPPYVIEW_BASE_URL?.replace(/\/+$/, '');
 const adminKey = process.env.HAPPYVIEW_ADMIN_KEY;
 const indexerUrl = new URL(
@@ -141,6 +141,57 @@ async function post(path, body) {
   return requestJsonApi(path, 'POST', body);
 }
 
+async function installPlugins() {
+  const installed = await getJson('/admin/plugins');
+  if (!Array.isArray(installed.plugins)) {
+    throw new Error('HappyView returned an invalid plugin list');
+  }
+  const plugins = [
+    {
+      name: 'happyview-typescript',
+      capabilities: [
+        'library:call',
+        'script:host',
+        'script:test',
+        'wasi:clock',
+        'wasi:random',
+        'wasi:stdio',
+      ],
+    },
+    { name: 'happyview-db', capabilities: ['records:read'] },
+    { name: 'happyview-http', capabilities: ['network:request:unrestricted'] },
+  ];
+  for (const plugin of plugins) {
+    if (
+      installed.plugins.some((item) => item.id === plugin.name && item.enabled)
+    ) {
+      continue;
+    }
+    const registry = {
+      did: 'did:plc:mo7vq4jbioxwafy5zkcc3eux',
+      name: plugin.name,
+      channel: 'beta',
+    };
+    const preview = JSON.parse(
+      await post('/admin/plugins/preview', { registry }),
+    );
+    if (
+      preview.id !== plugin.name ||
+      !Array.isArray(preview.capabilities?.declared) ||
+      preview.capabilities.declared.some(
+        ({ name }) => !plugin.capabilities.includes(name),
+      ) ||
+      typeof preview.registry?.version !== 'string'
+    ) {
+      throw new Error(`Unexpected capabilities or version for ${plugin.name}`);
+    }
+    await post('/admin/plugins', {
+      registry: { ...registry, expected_version: preview.registry.version },
+      accepted_capabilities: plugin.capabilities,
+    });
+  }
+}
+
 function getAppClientMetadata() {
   const configuredUrl = process.env.APP_URL;
   if (!configuredUrl) {
@@ -254,6 +305,7 @@ async function configureApiClient() {
 
 await waitForHappyView();
 await configureXrpcProxy();
+await installPlugins();
 
 const lexiconFiles = (await readdir(lexiconsDirectory))
   .filter((name) => name.endsWith('.json'))
@@ -280,16 +332,6 @@ const recordLexicons = lexicons
 const queryLexicons = lexicons
   .filter(({ lexicon }) => lexicon.defs?.main?.type !== 'record')
   .sort((left, right) => left.lexicon.id.localeCompare(right.lexicon.id));
-const queryTargets = new Map([
-  ['com.marginsbible.annotation.listForChapter', 'com.marginsbible.annotation'],
-  ['com.marginsbible.annotation.listMine', 'com.marginsbible.annotation'],
-  ['com.marginsbible.annotation.listFollowing', 'com.marginsbible.annotation'],
-  ['com.marginsbible.follow.list', 'com.marginsbible.follow'],
-  ['com.marginsbible.highlight.listForChapter', 'com.marginsbible.highlight'],
-  ['com.marginsbible.profile.getForDids', 'com.marginsbible.profile'],
-  ['com.marginsbible.profile.list', 'com.marginsbible.profile'],
-]);
-
 // Install hooks before enabling collection backfill.
 for (const collection of [
   'com.marginsbible.annotation',
@@ -297,11 +339,11 @@ for (const collection of [
 ]) {
   await post('/admin/scripts', {
     id: `record.index:${collection}`,
-    script_type: 'lua',
+    script_type: 'typescript',
     body: (
-      await readFile(join(scriptsDirectory, 'index-record.lua'), 'utf8')
+      await readFile(join(scriptsDirectory, 'index-record.ts'), 'utf8')
     ).replaceAll(
-      '__ANNOTATION_INDEXER_URL__',
+      "'__ANNOTATION_INDEXER_URL__'",
       JSON.stringify(indexerUrl.origin),
     ),
     description: 'Maintains the private Margins annotation index.',
@@ -313,53 +355,55 @@ for (const { lexicon } of [...recordLexicons, ...queryLexicons]) {
   await post('/admin/lexicons', {
     lexicon_json: lexicon,
     ...(isRecord ? { backfill: true } : {}),
-    ...(queryTargets.has(lexicon.id)
-      ? { target_collection: queryTargets.get(lexicon.id) }
-      : {}),
   });
 }
 
 const scripts = [
   {
     id: 'xrpc.query:com.marginsbible.annotation.listForChapter',
-    file: 'list-annotations-for-chapter.lua',
+    file: 'list-annotations-for-chapter.ts',
     description: 'Lists chapter annotations from the caller and followed DIDs.',
   },
   {
     id: 'xrpc.query:com.marginsbible.annotation.listMine',
-    file: 'list-my-annotations.lua',
+    file: 'list-my-annotations.ts',
     description: 'Lists the authenticated caller annotations newest first.',
   },
   {
     id: 'xrpc.query:com.marginsbible.annotation.listFollowing',
-    file: 'list-following-annotations.lua',
+    file: 'list-following-annotations.ts',
     description: 'Pages through annotations from followed accounts.',
   },
   {
     id: 'xrpc.query:com.marginsbible.follow.list',
-    file: 'list-follows.lua',
+    file: 'list-follows.ts',
     description: 'Lists follow records created by the authenticated caller.',
   },
   {
     id: 'xrpc.query:com.marginsbible.highlight.listForChapter',
-    file: 'list-highlights-for-chapter.lua',
+    file: 'list-highlights-for-chapter.ts',
     description: 'Lists chapter highlights for the authenticated caller.',
   },
   {
     id: 'xrpc.query:com.marginsbible.profile.getForDids',
-    file: 'list-profiles-for-dids.lua',
+    file: 'list-profiles-for-dids.ts',
     description: 'Returns indexed Margins profiles for multiple DIDs.',
+  },
+  {
+    id: 'xrpc.query:com.marginsbible.profile.list',
+    file: 'list-profiles.ts',
+    description: 'Lists indexed profiles.',
   },
 ];
 
 for (const script of scripts) {
   await post('/admin/scripts', {
     id: script.id,
-    script_type: 'lua',
+    script_type: 'typescript',
     body: (
       await readFile(join(scriptsDirectory, script.file), 'utf8')
     ).replaceAll(
-      '__ANNOTATION_INDEXER_URL__',
+      "'__ANNOTATION_INDEXER_URL__'",
       JSON.stringify(indexerUrl.origin),
     ),
     description: script.description,

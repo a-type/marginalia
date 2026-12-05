@@ -16,12 +16,12 @@ openssl rand -base64 48
 openssl rand -base64 32
 ```
 
-HappyView v2.14 or newer is required for authenticated repository writes. The
-provisioning command enables service-proxy routing, preserves the existing
+Margins uses HappyView v3. The provisioning command enables service-proxy routing, preserves the existing
 proxy mode, and adds `com.atproto.repo.putRecord` to an allowlist when needed.
 It stops with an error if the proxy policy explicitly blocks repository writes.
 If you already have a `.env`, set
-`HAPPYVIEW_VERSION=2.15.0`, then pull and restart HappyView before provisioning:
+`HAPPYVIEW_VERSION=3.0.0-beta.40`, then pull and restart HappyView before provisioning.
+The v3 database upgrade is irreversible; back up any data you want to keep first:
 
 ```sh
 docker compose pull happyview
@@ -45,14 +45,25 @@ instead loads environment files from `app/`. Rebuild the Bible package after
 changing its source.
 
 Sign in to the HappyView dashboard and create an admin API key with
-`settings:manage`, `scripts:manage`, `lexicons:create`, `backfill:create`,
+`settings:manage`, `scripts:manage`, `plugins:read`, `plugins:create`, `lexicons:create`, `backfill:create`,
 `api-clients:view`, `api-clients:create`, and `api-clients:edit` permissions.
 Set that key as `HAPPYVIEW_ADMIN_KEY` in `.env`, then provision the source
-lexicons and Lua query scripts:
+lexicons and TypeScript scripts:
 
 ```sh
 pnpm happyview:provision
 ```
+
+Run `pnpm happyview:check` to type-check and test the TypeScript scripts.
+
+Provisioning installs the official beta TypeScript interpreter and the
+`happyview.db` and `happyview.http` libraries from the HappyProto registry.
+The HTTP library can reach internal services; only trusted operators should
+have permission to install scripts. Registry access is required on startup.
+HappyView blocks requests to private addresses by default. Compose and Railway
+allow their indexer host explicitly; if you use a different private indexer
+host, add it to HappyView's `ALLOW_PRIVATE_HOSTS` (or
+`HAPPYVIEW_ALLOW_PRIVATE_HOSTS` for Compose).
 
 Initialize the annotation index using the rebuild instructions below before
 loading chapter annotations.
@@ -248,7 +259,7 @@ docker compose up --build -d
 
 Sign in to the HappyView dashboard at
 `https://margins.example.com/api`, create an admin API key with
-`settings:manage`, `scripts:manage`, `lexicons:create`, `backfill:create`,
+`settings:manage`, `scripts:manage`, `plugins:read`, `plugins:create`, `lexicons:create`, `backfill:create`,
 `api-clients:view`, `api-clients:create`, and `api-clients:edit`, and set it as
 `HAPPYVIEW_ADMIN_KEY` in `.env`. Provision the backend:
 
@@ -453,7 +464,7 @@ install icons, Apple touch icon, and favicon using `@vite-pwa/assets-generator`.
 - `packages/atproto/lexicons/` is the source of truth for Margins ATProto
   records and XRPC query methods. Run `pnpm lexicons` to regenerate the shared
   package's `src/lexicons/` and the app's `app/src/lexicons/`.
-- `happyview/lua/` contains custom HappyView query scripts for chapter records
+- `happyview/typescript/` contains custom HappyView query scripts for chapter records
   and batched profile lookup, plus annotation/follow indexing hooks.
   `scripts/provision-happyview.mjs` uploads these
   along with the lexicons through HappyView's admin API.

@@ -32,7 +32,7 @@ async function runProvisioning(port, overrides = {}) {
   return { code, output };
 }
 
-it('provisions private indexing hooks before backfill and preserves the chapter query target', async () => {
+it('installs v3 plugins and provisions TypeScript hooks before backfill', async () => {
   const calls = [];
   const server = createServer(async (request, response) => {
     let text = '';
@@ -46,6 +46,19 @@ it('provisions private indexing hooks before backfill and preserves the chapter 
           mode: 'open',
           nsids: [],
           routing: 'serviceproxy',
+        }),
+      );
+    } else if (
+      request.url === '/api/admin/plugins' &&
+      request.method === 'GET'
+    ) {
+      response.end(JSON.stringify({ plugins: [] }));
+    } else if (request.url === '/api/admin/plugins/preview') {
+      response.end(
+        JSON.stringify({
+          id: body.registry.name,
+          capabilities: { declared: [] },
+          registry: { version: '1.0.0-beta.1' },
         }),
       );
     } else if (request.url === '/api/admin/api-clients') {
@@ -62,6 +75,20 @@ it('provisions private indexing hooks before backfill and preserves the chapter 
     expect(code, output).toBe(0);
     const scriptCalls = calls.filter(
       (call) => call.path === '/api/admin/scripts',
+    );
+    expect(
+      scriptCalls.every((call) => call.body.script_type === 'typescript'),
+    ).toBe(true);
+    const pluginInstalls = calls.filter(
+      (call) => call.path === '/api/admin/plugins' && call.method === 'POST',
+    );
+    expect(pluginInstalls.map((call) => call.body.registry.name)).toEqual([
+      'happyview-typescript',
+      'happyview-db',
+      'happyview-http',
+    ]);
+    expect(calls.indexOf(pluginInstalls[2])).toBeLessThan(
+      calls.indexOf(scriptCalls[0]),
     );
     const hooks = scriptCalls.filter((call) =>
       call.body.id.startsWith('record.index:'),
@@ -89,22 +116,19 @@ it('provisions private indexing hooks before backfill and preserves the chapter 
       );
       expect(script.body.body).not.toContain('__ANNOTATION_INDEXER_URL__');
     }
-    expect(chapterQuery.body.body).toContain('callerDid = caller_did');
-    expect(chapterQuery.body.body).not.toContain('db.query');
-    expect(feedQuery.body.body).toContain('callerDid = caller_did');
+    expect(chapterQuery.body.body).toContain('callerDid: ctx.caller_did');
+    expect(feedQuery.body.body).toContain('callerDid: ctx.caller_did');
     expect(feedQuery.body.body).toContain('/annotations/following');
     expect(
-      calls.find(
-        (call) =>
-          call.path === '/api/admin/lexicons' &&
-          call.body.lexicon_json.id ===
-            'com.marginsbible.annotation.listForChapter',
-      ).body.target_collection,
-    ).toBe('com.marginsbible.annotation');
+      calls
+        .filter((call) => call.path === '/api/admin/lexicons')
+        .every((call) => !('target_collection' in call.body)),
+    ).toBe(true);
     expect(
-      calls.find((call) => call.body?.lexicon_json?.id === feedNsid).body
-        .target_collection,
-    ).toBe('com.marginsbible.annotation');
+      scriptCalls.some(
+        (call) => call.body.id === 'xrpc.query:com.marginsbible.profile.list',
+      ),
+    ).toBe(true);
     const client = calls.find(
       (call) =>
         call.path === '/api/admin/api-clients' && call.method === 'POST',
@@ -147,6 +171,19 @@ it('updates the configured public client instead of creating another', async () 
       response.end(
         JSON.stringify({ mode: 'open', nsids: [], routing: 'serviceproxy' }),
       );
+    } else if (
+      request.url === '/api/admin/plugins' &&
+      request.method === 'GET'
+    ) {
+      response.end(
+        JSON.stringify({
+          plugins: [
+            { id: 'happyview-typescript', enabled: true },
+            { id: 'happyview-db', enabled: true },
+            { id: 'happyview-http', enabled: true },
+          ],
+        }),
+      );
     } else if (request.url === '/api/admin/api-clients') {
       response.end(JSON.stringify([client]));
     } else if (request.url === '/api/admin/api-clients/existing-client') {
@@ -156,6 +193,7 @@ it('updates the configured public client instead of creating another', async () 
       response.end('{}');
     }
   });
+
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
@@ -178,6 +216,57 @@ it('updates the configured public client instead of creating another', async () 
       'com.marginsbible.annotation.listForChapter',
     );
     expect(update.body.scopes).toContain('action=delete');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});
+
+it('refuses plugins that request unexpected capabilities', async () => {
+  const calls = [];
+  const server = createServer(async (request, response) => {
+    let text = '';
+    for await (const chunk of request) text += chunk;
+    const body = text ? JSON.parse(text) : undefined;
+    calls.push({ path: request.url, method: request.method });
+    response.setHeader('content-type', 'application/json');
+    if (request.url === '/api/admin/settings/xrpc-proxy') {
+      response.end(
+        JSON.stringify({ mode: 'open', nsids: [], routing: 'serviceproxy' }),
+      );
+    } else if (
+      request.url === '/api/admin/plugins' &&
+      request.method === 'GET'
+    ) {
+      response.end(JSON.stringify({ plugins: [] }));
+    } else if (request.url === '/api/admin/plugins/preview') {
+      response.end(
+        JSON.stringify({
+          id: body.registry.name,
+          capabilities: { declared: [{ name: 'database:write' }] },
+          registry: { version: '1.0.0-beta.1' },
+        }),
+      );
+    } else {
+      response.end('{}');
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const { code, output } = await runProvisioning(server.address().port);
+    expect(code).not.toBe(0);
+    expect(output).toContain('Unexpected capabilities or version');
+    expect(calls.some((call) => call.path === '/api/admin/scripts')).toBe(
+      false,
+    );
+    expect(
+      calls.some(
+        (call) => call.path === '/api/admin/plugins' && call.method === 'POST',
+      ),
+    ).toBe(false);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) =>

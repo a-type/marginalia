@@ -47,7 +47,7 @@ export default defineRailway(() => {
   });
 
   const happyview = service('happyview', {
-    source: image('ghcr.io/gamesgamesgamesgamesgames/happyview:2.15.0'),
+    source: image('ghcr.io/gamesgamesgamesgamesgames/happyview:3.0.0-beta.40'),
     replicas: { sfo: 1 },
     volumeMounts: {
       '/data': happyviewData,
@@ -58,6 +58,7 @@ export default defineRailway(() => {
       HOST: '0.0.0.0',
       PORT: '3000',
       PUBLIC_URL: margins.env.APP_URL,
+      ALLOW_PRIVATE_HOSTS: indexer.env.RAILWAY_PRIVATE_DOMAIN,
       RUST_LOG: 'happyview=info,tower_http=info',
       SESSION_SECRET: preserve(),
       TOKEN_ENCRYPTION_KEY: preserve(),
