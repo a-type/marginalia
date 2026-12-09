@@ -445,6 +445,14 @@ In Settings, **Check for updates** explicitly checks the service worker for a ne
 app version. When an update is ready, **Update and reload** appears beside it;
 selecting it applies the update and reloads the app.
 
+Caddy serves `/sw.js` with `Cache-Control: no-store` so browser and CDN caches
+cannot hide a newly deployed service worker from update checks. Keep this URL
+excluded from any CDN rules that override origin cache headers. When deploying
+this header for the first time, purge `https://marginsbible.com/sw.js` from the CDN
+once: an already-cached response will not receive the new header until it expires
+or is purged. Deploy the Caddy service as well as the app when changing this
+policy.
+
 Settings also includes **Bounded scroll range (diagnostic)** for investigating
 missed touch scrolling. It removes the estimated spacers outside the nearby
 chapter window, preserving the reading position and native scrolling. This

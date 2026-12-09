@@ -1,4 +1,7 @@
 {$CADDY_SITE_ADDRESS} {
+	@service_worker path /sw.js
+	header @service_worker >Cache-Control "no-store"
+
 	@lectserve path_regexp lectserve ^/lectserve/date/[0-9]{4}-[0-9]{2}-[0-9]{2}$
 	handle @lectserve {
 		uri strip_prefix /lectserve
