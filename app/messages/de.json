@@ -205,5 +205,10 @@
   "app_tab_add_bible": "Bibel-Tab hinzufügen",
   "touch_diagnostics_start": "Touch-Scroll-Diagnose starten",
   "touch_diagnostics_finish": "Diagnose beenden & herunterladen",
-  "touch_diagnostics_status": "Touch-Diagnose läuft: {gestures} Gesten, {misses} verpasste Scrolls"
+  "touch_diagnostics_status": "Touch-Diagnose läuft: {gestures} Gesten, {misses} verpasste Scrolls",
+  "updates_check": "Nach Updates suchen",
+  "updates_install": "Aktualisieren und neu laden",
+  "updates_checked": "Suche abgeschlossen. Verfügbare Updates erscheinen hier, sobald sie bereit sind.",
+  "updates_check_error": "Die Suche nach Updates ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut. Ohne registrierten Service Worker sind keine Updates verfügbar.",
+  "updates_install_error": "Das Update konnte nicht angewendet werden. Bitte versuche es erneut."
 }

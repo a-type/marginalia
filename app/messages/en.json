@@ -224,5 +224,10 @@
   "bible_search_group_by_book": "By book",
   "touch_diagnostics_start": "Start touch scroll diagnostics",
   "touch_diagnostics_finish": "Finish & download diagnostics",
-  "touch_diagnostics_status": "Recording touch diagnostics: {gestures} gestures, {misses} missed scrolls"
+  "touch_diagnostics_status": "Recording touch diagnostics: {gestures} gestures, {misses} missed scrolls",
+  "updates_check": "Check for updates",
+  "updates_install": "Update and reload",
+  "updates_checked": "Check complete. Available updates appear here when ready.",
+  "updates_check_error": "Could not check for updates. Check your connection and try again. Updates are unavailable if the service worker has not registered.",
+  "updates_install_error": "Could not apply the update. Please try again."
 }

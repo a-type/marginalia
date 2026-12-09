@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { TouchDiagnosticsControls } from '../diagnostics/TouchDiagnosticsControls';
 import { useWebSearchProvider } from '../../lib/useWebSearchProvider';
 import { isWebSearchProviderId, webSearchProviders } from '../../lib/webSearch';
+import { UpdateControls } from '../updates/UpdateControls';
 import { TranslationManagerDialog } from './TranslationManagerDialog';
 
 export interface SettingsDialogProps extends DialogProps {}
@@ -52,6 +53,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               {m.translation_manage_stored()}
             </Button>
             <TouchDiagnosticsControls />
+            <UpdateControls />
           </Box>
         </Dialog.Content>
       </Dialog>

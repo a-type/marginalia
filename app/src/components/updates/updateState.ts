@@ -6,7 +6,7 @@ export const updateState = proxy({
   updateAvailable: false,
 });
 
-let check: (() => void) | undefined = undefined;
+let check: (() => Promise<ServiceWorkerRegistration>) | undefined = undefined;
 
 const update = registerSW({
   onNeedRefresh() {
@@ -16,10 +16,12 @@ const update = registerSW({
   onRegisteredSW(swUrl, registration) {
     console.log('Service worker registered', swUrl);
     if (registration) {
+      check = () => registration.update();
       setInterval(
         () => {
-          registration.update();
-          check = registration.update;
+          checkForUpdate().catch((error) => {
+            console.error('Service worker update check failed', error);
+          });
           // hourly
         },
         60 * 60 * 1000,
@@ -35,8 +37,9 @@ export async function updateApp(reload?: boolean) {
   await update(!!reload);
 }
 
-export function checkForUpdate() {
-  check?.();
+export async function checkForUpdate() {
+  if (!check) throw new Error('Service worker is not registered');
+  await check();
 }
 
 export function useIsUpdateAvailable() {
@@ -48,7 +51,9 @@ export function usePollForUpdates(interval: number = 30_000) {
 
   useEffect(() => {
     const iv = setInterval(() => {
-      checkForUpdate();
+      checkForUpdate().catch((error) => {
+        console.error('Service worker update check failed', error);
+      });
     }, interval);
     return () => {
       clearInterval(iv);

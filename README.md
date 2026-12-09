@@ -441,6 +441,10 @@ network-only. Translation text already stored in the browser can be read while
 the app is open. Browser-managed IndexedDB stores downloaded USFM and prepared
 verse text; storage can be evicted and is not a backup.
 
+In Settings, **Check for updates** explicitly checks the service worker for a new
+app version. When an update is ready, **Update and reload** appears beside it;
+selecting it applies the update and reloads the app.
+
 WEB starts downloading in the background by default. Deleting WEB suppresses
 future automatic downloads until the user explicitly downloads it again. Other
 known translations are fetched a book at a time for ordinary reading; use
