@@ -40,7 +40,7 @@ function RootRoute() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Provider manifestPath="/manifest.webmanifest">
+      <Provider manifestPath="/manifest.webmanifest" disableParticles>
         <AnnotationSyncCoordinator />
         <SessionRecovery />
         <HeadContent />
