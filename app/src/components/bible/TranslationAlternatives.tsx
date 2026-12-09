@@ -29,10 +29,7 @@ export function TranslationAlternatives({
       location.chapter,
     );
   const language = unavailable ? manifest.metadata?.language : undefined;
-  const { manifests } = useAlternativeManifests(
-    translationId,
-    language,
-  );
+  const { manifests } = useAlternativeManifests(translationId, language);
   const available = manifests.filter((entry) =>
     hasTranslationChapter(
       getTranslationBook(entry, location.bookId),

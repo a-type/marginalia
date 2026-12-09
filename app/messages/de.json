@@ -202,5 +202,8 @@
   "app_tab_search": "Suchen",
   "app_tab_social": "Soziales",
   "app_tab_home": "Startseite",
-  "app_tab_add_bible": "Bibel-Tab hinzufügen"
+  "app_tab_add_bible": "Bibel-Tab hinzufügen",
+  "touch_diagnostics_start": "Touch-Scroll-Diagnose starten",
+  "touch_diagnostics_finish": "Diagnose beenden & herunterladen",
+  "touch_diagnostics_status": "Touch-Diagnose läuft: {gestures} Gesten, {misses} verpasste Scrolls"
 }

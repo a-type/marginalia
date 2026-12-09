@@ -2,6 +2,7 @@ import { m } from '#/paraglide/messages';
 import type { DialogProps } from '@a-type/ui';
 import { Box, Button, ColorModeToggle, Dialog, Icon, Select } from '@a-type/ui';
 import { useState } from 'react';
+import { TouchDiagnosticsControls } from '../diagnostics/TouchDiagnosticsControls';
 import { useWebSearchProvider } from '../../lib/useWebSearchProvider';
 import { isWebSearchProviderId, webSearchProviders } from '../../lib/webSearch';
 import { TranslationManagerDialog } from './TranslationManagerDialog';
@@ -50,6 +51,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               <Icon name="book" />
               {m.translation_manage_stored()}
             </Button>
+            <TouchDiagnosticsControls />
           </Box>
         </Dialog.Content>
       </Dialog>

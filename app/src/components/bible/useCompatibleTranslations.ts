@@ -49,7 +49,8 @@ export function useAlternativeManifests(
   });
   return {
     manifests: manifests.flatMap(({ data }) => (data ? [data] : [])),
-    loading: active && (catalog.isPending || manifests.some((q) => q.isPending)),
+    loading:
+      active && (catalog.isPending || manifests.some((q) => q.isPending)),
   };
 }
 
@@ -66,7 +67,8 @@ export function useCompatibleTranslations(
   );
   const missing = manifest
     ? bookIds.filter(
-        (bookId) => !hasTranslationChapter(getTranslationBook(manifest, bookId), 1),
+        (bookId) =>
+          !hasTranslationChapter(getTranslationBook(manifest, bookId), 1),
       )
     : [];
   const alternatives = useAlternativeManifests(

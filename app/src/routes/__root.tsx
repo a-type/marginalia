@@ -15,6 +15,7 @@ import type { DbClient } from '@tanstack/react-db';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { AnnotationSyncCoordinator } from '../components/annotations/AnnotationSyncCoordinator';
 import { SessionRecovery } from '../components/auth/SessionRecovery';
+import { TouchDiagnosticsIndicator } from '../components/diagnostics/TouchDiagnosticsIndicator';
 import { initializeAnnotationStorage } from '../lib/annotations/indexeddb';
 
 interface MyRouterContext {
@@ -45,6 +46,7 @@ function RootRoute() {
         <SessionRecovery />
         <HeadContent />
         <Outlet />
+        <TouchDiagnosticsIndicator />
         <TanStackDevtools
           config={{
             position: 'bottom-right',

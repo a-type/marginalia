@@ -221,5 +221,8 @@
   "close_tab": "Close tab",
   "install_hint": "Install the app to your homescreen?",
   "bible_search_group_by_category": "By category",
-  "bible_search_group_by_book": "By book"
+  "bible_search_group_by_book": "By book",
+  "touch_diagnostics_start": "Start touch scroll diagnostics",
+  "touch_diagnostics_finish": "Finish & download diagnostics",
+  "touch_diagnostics_status": "Recording touch diagnostics: {gestures} gestures, {misses} missed scrolls"
 }

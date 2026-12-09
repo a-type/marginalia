@@ -1,0 +1,29 @@
+.indicator {
+  position: fixed;
+  top: max(var(--m-sp-xs), env(safe-area-inset-top));
+  left: 50%;
+  z-index: 2147483647;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.label {
+  display: block;
+  padding: 0 var(--m-sp-sm);
+  border-radius: var(--m-rd-full);
+  font-size: var(--m-fs-sm);
+  font-variant-numeric: tabular-nums;
+  @apply --mx-bg(var(--m-gray-ink));
+  @apply --mx-bg-faded(60%);
+  @apply --mx-fg(var(--m-gray-paper));
+
+  &[data-flash] {
+    animation: flash var(--m-dur-long) var(--m-ease);
+  }
+}
+
+@keyframes flash {
+  from {
+    background-color: var(--m-color-attention-heavy);
+  }
+}

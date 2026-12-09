@@ -32,7 +32,9 @@ export function useReferenceSelections(
     const id = translationFor(reference);
     const query =
       needsVerses && id
-        ? queries[keys.findIndex(([key]) => key === `${id}:${reference.bookId}`)]
+        ? queries[
+            keys.findIndex(([key]) => key === `${id}:${reference.bookId}`)
+          ]
         : undefined;
     const loading = !!query?.isPending;
     const verses = referenceVerseSelection(
