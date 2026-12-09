@@ -46,9 +46,9 @@ it('records the mode and measured scroll range for each gesture in a mixed-mode 
     startTouchDiagnostics();
     const fullMax = viewport.scrollHeight - viewport.clientHeight;
     await drag(viewport);
-    viewport.dataset.readerScrollMode = 'bounded';
+    viewport.dataset.readerScrollMode = 'book';
     content.style.height = '3000px';
-    const boundedMax = viewport.scrollHeight - viewport.clientHeight;
+    const bookMax = viewport.scrollHeight - viewport.clientHeight;
     await drag(viewport);
 
     const report = finishTouchDiagnostics()!;
@@ -56,15 +56,15 @@ it('records the mode and measured scroll range for each gesture in a mixed-mode 
     const maxIndex = report.summaryColumns.indexOf('max');
     expect(report.summaries.map((row) => row[modeIndex])).toEqual([
       'full',
-      'bounded',
+      'book',
     ]);
     expect(report.summaries.map((row) => row[maxIndex])).toEqual([
       fullMax,
-      boundedMax,
+      bookMax,
     ]);
     expect(
       report.misses.map((miss) => miss.viewportBefore?.scrollMode),
-    ).toEqual(['full', 'bounded']);
+    ).toEqual(['full', 'book']);
   } finally {
     area.remove();
   }

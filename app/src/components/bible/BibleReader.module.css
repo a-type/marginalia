@@ -95,6 +95,10 @@
   flex: none;
 }
 
+.bookBoundaryEnd {
+  padding-block-end: var(--reader-toolbar-height, var(--m-sp-md));
+}
+
 .scrollThumb {
   anchor-name: --reader-scroll-thumb;
   @apply --mx-bg(var(--m-tint-light));

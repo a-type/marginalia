@@ -1,4 +1,4 @@
-import { Box, Button, ScrollArea } from '@a-type/ui';
+import { Box, Button, ScrollArea, useSize } from '@a-type/ui';
 import { useDbClient } from '@tanstack/react-db';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useLocation, useRouter } from '@tanstack/react-router';
@@ -23,7 +23,6 @@ import type { TranslationManifest } from '../../lib/bible/source';
 import { rememberTranslation } from '../../lib/bible/source';
 import type { VerseId } from '../../lib/bible/verse';
 import { parseVerseId } from '../../lib/bible/verse';
-import { useBoundedReaderScroll } from '../../lib/diagnostics/useBoundedReaderScroll';
 import type { ChapterHighlightSnapshot } from '../../lib/highlights/collections';
 import { reconcileChapterHighlights } from '../../lib/highlights/reconcile';
 import { chapterAnnotationsQueryOptions } from '../../queries/annotations';
@@ -41,6 +40,7 @@ import {
 import { AnnotatedBibleChapter } from './AnnotatedBibleChapter';
 import cls from './BibleReader.module.css';
 import { BibleReaderLocation } from './BibleReaderLocation';
+import { BookBoundaryNavigation } from './BookBoundaryNavigation';
 import type { ReadingScrollPosition } from './ContinuousChaptersController';
 import {
   PericopeNavigationContext,
@@ -152,7 +152,6 @@ function BibleReaderContent({
       : undefined);
   const restoredScrollProgress =
     tabScrollProgress ?? restoredTranslationPosition?.scrollProgress;
-  const [boundedScroll] = useBoundedReaderScroll();
   const {
     active,
     initialPositionSettled,
@@ -175,10 +174,15 @@ function BibleReaderContent({
     translationId,
     readingPosition: restoredPosition,
     scrollProgress: restoredScrollProgress,
-    boundedScroll,
   });
   const readingScrollPositionRef = useRef(getScrollPosition);
   readingScrollPositionRef.current = getScrollPosition;
+  const toolbarRef = useSize<HTMLDivElement>(({ height }) => {
+    contentRef.current?.style.setProperty(
+      '--reader-toolbar-height',
+      `${height}px`,
+    );
+  });
   const targetLocation = verseTarget ? parseVerseId(verseTarget.id) : undefined;
   const targetChapterInWindow =
     targetLocation !== undefined &&
@@ -337,9 +341,14 @@ function BibleReaderContent({
           <ScrollArea.Viewport
             direction="vertical"
             ref={viewportRef}
-            data-reader-scroll-mode={boundedScroll ? 'bounded' : 'full'}
+            data-reader-scroll-mode="book"
           >
             <div className={cls.chapterContent} ref={contentRef}>
+              <BookBoundaryNavigation
+                chapter={chapters[0]}
+                direction={-1}
+                goTo={goTo}
+              />
               <div className={cls.chapterBuffer} ref={beforeRef} aria-hidden />
               {chapters.map((chapter, index) => {
                 const chapterSource = getSource(chapter.bookId);
@@ -382,9 +391,15 @@ function BibleReaderContent({
                   </section>
                 );
               })}
-              <div className={cls.toolbar}>
+              <div className={cls.toolbar} ref={toolbarRef}>
                 <AnnotationToolbar />
               </div>
+              <BookBoundaryNavigation
+                chapter={chapters[chapters.length - 1]}
+                direction={1}
+                goTo={goTo}
+                className={cls.bookBoundaryEnd}
+              />
               <div className={cls.chapterBuffer} ref={afterRef} aria-hidden />
             </div>
             <ScrollArea.ViewportFades />

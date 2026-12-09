@@ -1,7 +1,7 @@
 import type { BibleLocation } from '../../lib/bible/location';
-import { getAdjacentChapter } from '../../lib/bible/navigation';
 import type { TranslationManifest } from '../../lib/bible/source';
 import { getTranslationBook } from '../../lib/bible/source';
+import { AppError } from '../../lib/error';
 
 export const CHAPTER_BUFFER = 3;
 
@@ -27,28 +27,20 @@ export function getChapterWindow(
   manifest: TranslationManifest,
   active: BibleLocation,
 ) {
-  const chapters = [active];
-  for (const direction of [-1, 1] as const) {
-    let chapter = active;
-    for (let i = 0; i < CHAPTER_BUFFER; i++) {
-      const adjacent = getAdjacentChapter(manifest, chapter, direction);
-      if (!adjacent) break;
-      if (direction === -1) chapters.unshift(adjacent);
-      else chapters.push(adjacent);
-      chapter = adjacent;
-    }
-  }
-  const first = chapters[0];
-  const before =
-    manifest.books
-      .slice(
-        0,
-        manifest.books.findIndex((book) => book.id === first.bookId),
-      )
-      .reduce((total, book) => total + book.chapters, 0) +
-    first.chapter -
-    1;
-  const total = manifest.books.reduce((sum, book) => sum + book.chapters, 0);
+  const book = getTranslationBook(manifest, active.bookId);
+  if (!book)
+    throw new AppError(
+      AppError.Code.NotFound,
+      `Book ${active.bookId} is unavailable`,
+    );
+  const first = Math.max(1, active.chapter - CHAPTER_BUFFER);
+  const last = Math.min(book.chapters, active.chapter + CHAPTER_BUFFER);
+  const chapters = Array.from({ length: last - first + 1 }, (_, index) => ({
+    bookId: book.id,
+    chapter: first + index,
+  }));
+  const before = first - 1;
+  const total = book.chapters;
   return { chapters, before, after: total - before - chapters.length, total };
 }
 
@@ -65,7 +57,6 @@ export class ContinuousChaptersController {
   private frame: number | null = null;
   private pointerId: number | null = null;
   private buffersNeedUpdate = false;
-  private boundedScroll = false;
 
   constructor(
     private manifest: TranslationManifest,
@@ -114,14 +105,9 @@ export class ContinuousChaptersController {
     }
   }
 
-  commit(
-    elements: Elements,
-    manifest: TranslationManifest,
-    boundedScroll = false,
-  ) {
+  commit(elements: Elements, manifest: TranslationManifest) {
     this.elements = elements;
     this.manifest = manifest;
-    this.boundedScroll = boundedScroll;
     this.window = getChapterWindow(this.manifest, this.snapshot.active);
     this.chapters = [
       ...elements.content.querySelectorAll<HTMLElement>(
@@ -200,8 +186,8 @@ export class ContinuousChaptersController {
       ? this.getMostVisibleChapter()
       : undefined;
     const top = visible?.getBoundingClientRect().top;
-    elements.before.style.height = `${this.boundedScroll ? 0 : this.window.before * this.averageHeight}px`;
-    elements.after.style.height = `${this.boundedScroll ? 0 : this.window.after * this.averageHeight}px`;
+    elements.before.style.height = `${this.window.before * this.averageHeight}px`;
+    elements.after.style.height = `${this.window.after * this.averageHeight}px`;
     if (this.window.after === 0) {
       const last = this.chapters.at(-1);
       const remaining = last
@@ -372,8 +358,6 @@ export class ContinuousChaptersController {
 
   private getEstimatedLocation() {
     if (!this.elements || this.averageHeight <= 0) return undefined;
-    if (this.boundedScroll)
-      return this.locationForElement(this.getMostVisibleChapter());
     const { viewport } = this.elements;
     const maxScroll = viewport.scrollHeight - viewport.clientHeight;
     if (viewport.scrollTop <= 0) return this.getChapterAtIndex(0);
@@ -386,11 +370,8 @@ export class ContinuousChaptersController {
   }
 
   private getChapterAtIndex(index: number) {
-    if (index < 0) return undefined;
-    for (const book of this.manifest.books) {
-      if (index < book.chapters) return { bookId: book.id, chapter: index + 1 };
-      index -= book.chapters;
-    }
-    return undefined;
+    const book = getTranslationBook(this.manifest, this.snapshot.active.bookId);
+    if (!book || index < 0 || index >= book.chapters) return undefined;
+    return { bookId: book.id, chapter: index + 1 };
   }
 }

@@ -96,7 +96,14 @@ switcher or the initial first-time setup. Opening or revisiting a tab in another
 translation, including a lectionary link or an annotation's source translation,
 does not change that preference.
 
-Each tab shows the entire Bible translation as a scrollable text, loading and unloading chapters as the user scrolls. When a new chapter becomes the most visible in the viewport, the URL is updated to reference that chapter, as well as the UI. This doesn't actually change the underlying route, it uses [route masking](https://tanstack.com/router/latest/docs/guide/route-masking), which updates the browser's URL without changing the active router state.
+Each tab scrolls through one book, loading and unloading nearby chapters as the
+user scrolls. The scrollbar represents only that book, with estimated space for
+chapters outside the loaded window. At the book's boundaries, previous/next-book
+buttons navigate the same tab to the adjacent available book's first chapter;
+scrolling alone never crosses into another book. Book order follows the selected
+translation, including partial editions.
+
+When a new chapter becomes the most visible in the viewport, the URL is updated to reference that chapter, as well as the UI. This doesn't actually change the underlying route, it uses [route masking](https://tanstack.com/router/latest/docs/guide/route-masking), which updates the browser's URL without changing the active router state.
 
 Additionally, scroll position is tracked. As a user scrolls down through a chapter, if the tab is left and returned to - or the page is refreshed - the viewport should be in the same place within the text. "Same place" means not a physical scroll position, but a position within a given chapter - best represented as a percentage from the beginning of the chapter. Storing scroll position isn't put in the URL and doesn't cause any re-rendering. It isn't restored when sharing a link, but is when refreshing the page.
 
@@ -453,14 +460,10 @@ once: an already-cached response will not receive the new header until it expire
 or is purged. Deploy the Caddy service as well as the app when changing this
 policy.
 
-Settings also includes **Bounded scroll range (diagnostic)** for investigating
-missed touch scrolling. It removes the estimated spacers outside the nearby
-chapter window, preserving the reading position and native scrolling. This
-opt-in setting persists across restarts; turn it off to restore the normal
-whole-translation scroll range. While enabled, use chapter navigation rather
-than the scrollbar for distant jumps. Touch diagnostic JSON labels each gesture
-summary with `scrollMode` (`full` or `bounded`) and the starting maximum scroll
-offset (`max`), so both modes can be compared in one recording.
+Settings includes start and finish/download controls for investigating missed
+touch scrolling. Touch diagnostic JSON labels each gesture summary with
+`scrollMode` (`book`) and the starting maximum scroll offset (`max`).
+Book-scoped scrolling is always enabled; there is no scroll-range setting.
 
 WEB starts downloading in the background by default. Deleting WEB suppresses
 future automatic downloads until the user explicitly downloads it again. Other

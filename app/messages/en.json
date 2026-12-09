@@ -230,6 +230,6 @@
   "updates_checked": "Check complete. Available updates appear here when ready.",
   "updates_check_error": "Could not check for updates. Check your connection and try again. Updates are unavailable if the service worker has not registered.",
   "updates_install_error": "Could not apply the update. Please try again.",
-  "touch_diagnostics_bounded_scroll": "Bounded scroll range (diagnostic)",
-  "touch_diagnostics_bounded_scroll_description": "Removes the large spacers outside nearby chapters to test touch scrolling. Keeps your reading position and stays enabled after restarting. The scrollbar only covers nearby chapters; use chapter navigation for distant jumps. Turn off to restore normal scrolling."
+  "bible_previous_book": "Previous book: {book}",
+  "bible_next_book": "Next book: {book}"
 }

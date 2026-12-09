@@ -211,6 +211,6 @@
   "updates_checked": "Suche abgeschlossen. Verfügbare Updates erscheinen hier, sobald sie bereit sind.",
   "updates_check_error": "Die Suche nach Updates ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut. Ohne registrierten Service Worker sind keine Updates verfügbar.",
   "updates_install_error": "Das Update konnte nicht angewendet werden. Bitte versuche es erneut.",
-  "touch_diagnostics_bounded_scroll": "Begrenzter Scrollbereich (Diagnose)",
-  "touch_diagnostics_bounded_scroll_description": "Entfernt die großen Platzhalter außerhalb benachbarter Kapitel, um das Touch-Scrollen zu testen. Behält deine Leseposition bei und bleibt nach einem Neustart aktiviert. Die Bildlaufleiste umfasst nur benachbarte Kapitel; nutze die Kapitelnavigation für größere Sprünge. Ausschalten stellt das normale Scrollen wieder her."
+  "bible_previous_book": "Vorheriges Buch: {book}",
+  "bible_next_book": "Nächstes Buch: {book}"
 }

@@ -79,11 +79,10 @@ function getExpectedChapterWindow(
   activeId: string,
   books: typeof manifest.books = manifest.books,
 ) {
-  const chapterIds = books.flatMap((book) =>
-    Array.from(
-      { length: book.chapters },
-      (_, index) => `${book.id}/${index + 1}`,
-    ),
+  const book = books.find((entry) => activeId.startsWith(`${entry.id}/`))!;
+  const chapterIds = Array.from(
+    { length: book.chapters },
+    (_, index) => `${book.id}/${index + 1}`,
   );
   const activeIndex = chapterIds.indexOf(activeId);
   const start = Math.max(0, activeIndex - CHAPTER_BUFFER);
@@ -265,6 +264,138 @@ async function renderReader(
 }
 
 describe('multi-chapter reader', () => {
+  it.each([false, true])(
+    'navigates the same tab between book boundaries in translation order (reversed: %s)',
+    async (reversed) => {
+      const savedTabs = localStorage.getItem('margins:reading-tabs');
+      localStorage.removeItem('margins:reading-tabs');
+      const books = reversed ? [...manifest.books].reverse() : manifest.books;
+      const [first, last] = books;
+      const pericope = 'GEN/1:1,EXO/1:1';
+      const tab = createReadingTab('eng_test', {
+        bookId: first.id,
+        chapter: 1,
+        verses: `${first.id}/1:1`,
+        pericope,
+      });
+      const view = await renderReader(
+        '',
+        tab.id,
+        undefined,
+        `/eng_test/${first.id}/1?pericope=${encodeURIComponent(pericope)}&verses=${encodeURIComponent(tab.verses!)}`,
+        false,
+        '',
+        { ...manifest, books },
+      );
+      try {
+        const viewport = () =>
+          view.container.querySelector<HTMLElement>(
+            '[data-scroll-direction="vertical"]',
+          )!;
+        expect(viewport().dataset.readerScrollMode).toBe('book');
+        expect(
+          view.container.querySelector(`[data-reader-chapter^="${last.id}/"]`),
+        ).toBeNull();
+        expect(
+          page.getByRole('button', { name: /^Previous book:/ }).query(),
+        ).toBeNull();
+        viewport().scrollTop = viewport().scrollHeight;
+        await expect
+          .poll(() => view.router.history.location.pathname)
+          .toBe(`/eng_test/${first.id}/2`);
+        const historyLength = view.router.history.length;
+        await page
+          .getByRole('button', { name: `Next book: ${last.title}` })
+          .click();
+        await expect
+          .poll(() => view.router.state.location.pathname)
+          .toBe(`/eng_test/${last.id}/1`);
+        expect(view.router.state.location.state.activeReadingTabId).toBe(
+          tab.id,
+        );
+        expect(view.router.history.length).toBe(historyLength + 1);
+        expect(view.router.state.location.search.verses).toBe('');
+        expect(view.router.state.location.search.pericope).toBe(pericope);
+        expect(
+          view.container.querySelector(`[data-reader-chapter^="${first.id}/"]`),
+        ).toBeNull();
+        expect(
+          page.getByRole('button', { name: /^Next book:/ }).query(),
+        ).toBeNull();
+        await page
+          .getByRole('button', { name: `Previous book: ${first.title}` })
+          .click();
+        await expect
+          .poll(() => view.router.state.location.pathname)
+          .toBe(`/eng_test/${first.id}/1`);
+        await expect
+          .poll(() => {
+            const chapter = view.container.querySelector<HTMLElement>(
+              `[data-reader-chapter="${first.id}/1"]`,
+            )!;
+            return (
+              chapter.getBoundingClientRect().top -
+              viewport().getBoundingClientRect().top
+            );
+          })
+          .toBeCloseTo(0, 0);
+        expect(view.router.state.location.state.activeReadingTabId).toBe(
+          tab.id,
+        );
+        expect(readReadingTabsState().tabs).toHaveLength(1);
+      } finally {
+        await view.cleanup();
+        if (savedTabs === null) localStorage.removeItem('margins:reading-tabs');
+        else localStorage.setItem('margins:reading-tabs', savedTabs);
+      }
+    },
+  );
+
+  it('returns to chapter one when the previous book is the restored tab route', async () => {
+    const savedTabs = localStorage.getItem('margins:reading-tabs');
+    localStorage.removeItem('margins:reading-tabs');
+    const tab = createReadingTab('eng_test', { bookId: 'GEN', chapter: 1 });
+    storeReadingTabScrollPosition(
+      tab.id,
+      tab,
+      tab.translationId,
+      { bookId: 'EXO', chapter: 2 },
+      0.25,
+    );
+    const view = await renderReader('', tab.id);
+    try {
+      await expect
+        .poll(() => view.router.history.location.pathname)
+        .toBe('/eng_test/EXO/2');
+      await page
+        .getByRole('button', { name: 'Previous book: Genesis' })
+        .click();
+      await expect
+        .poll(() => view.router.history.location.pathname)
+        .toBe('/eng_test/GEN/1');
+      expect(
+        view.container.querySelector('[data-reader-chapter^="EXO/"]'),
+      ).toBeNull();
+      const chapter = view.container.querySelector<HTMLElement>(
+        '[data-reader-chapter="GEN/1"]',
+      )!;
+      const viewport = view.container.querySelector<HTMLElement>(
+        '[data-scroll-direction="vertical"]',
+      )!;
+      await expect
+        .poll(
+          () =>
+            chapter.getBoundingClientRect().top -
+            viewport.getBoundingClientRect().top,
+        )
+        .toBeCloseTo(0, 0);
+    } finally {
+      await view.cleanup();
+      if (savedTabs === null) localStorage.removeItem('margins:reading-tabs');
+      else localStorage.setItem('margins:reading-tabs', savedTabs);
+    }
+  });
+
   it('keeps the active translation when opening and revisiting tabs in other translations', async () => {
     const savedTranslation = localStorage.getItem('margins:translation');
     const savedTabs = localStorage.getItem('margins:reading-tabs');
@@ -323,7 +454,7 @@ describe('multi-chapter reader', () => {
       [...view.container.querySelectorAll('[data-pericope]')].map((verse) =>
         verse.getAttribute('data-verse-id'),
       );
-    const expected = ['GEN/1:1', 'GEN/2:1', 'EXO/2:1'];
+    const expected = ['GEN/1:1', 'GEN/2:1'];
     try {
       await expect.poll(markedIds).toEqual(expected);
       expect(view.container.querySelector('[data-selected]')).toBeNull();
@@ -335,7 +466,7 @@ describe('multi-chapter reader', () => {
       await expect.poll(() => scrollIntoView.mock.contexts).toContain(first);
       scrollIntoView.mockClear();
 
-      for (const id of ['EXO/1:1', 'GEN/1:1']) {
+      for (const id of ['GEN/2:1', 'GEN/1:1']) {
         const verse = view.container.querySelector<HTMLElement>(
           `[data-verse-id="${id}"]`,
         )!;
@@ -387,6 +518,12 @@ describe('multi-chapter reader', () => {
               ?.pericope,
         )
         .toBe(pericope);
+      await page.getByRole('button', { name: 'Go to next passage' }).click();
+      await expect.poll(markedIds).toEqual(['EXO/2:1']);
+      expect(
+        view.container.querySelector('[data-reader-chapter^="GEN/"]'),
+      ).toBeNull();
+      expect(view.router.state.location.search.pericope).toBe(pericope);
     } finally {
       await view.cleanup();
       scrollIntoView.mockRestore();
@@ -592,7 +729,7 @@ describe('multi-chapter reader', () => {
               view.container.querySelector('[data-reader-scrub-location]')
                 ?.textContent,
           )
-          .toBe('Exodus 2');
+          .toBe('Genesis 2');
         const callout = view.container.querySelector<HTMLElement>(
           '[data-reader-scrub-location]',
         )!;
@@ -615,11 +752,7 @@ describe('multi-chapter reader', () => {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         );
         expect(viewport.scrollHeight).toBe(scrollHeight);
-        expect(
-          view.container.querySelector(
-            '[data-reader-chapter="EXO/1"] [role="status"]',
-          ),
-        ).not.toBeNull();
+        expect(fetchSource).not.toHaveBeenCalled();
         await session.send('Input.dispatchMouseEvent', {
           type: 'mouseReleased',
           x,
@@ -630,14 +763,14 @@ describe('multi-chapter reader', () => {
         });
         await expect
           .poll(() => view.router.history.location.pathname)
-          .toBe('/eng_test/EXO/2');
+          .toBe('/eng_test/GEN/2');
         await expect
-          .poll(() => view.container.querySelector('[data-verse-id="EXO/2:1"]'))
+          .poll(() => view.container.querySelector('[data-verse-id="GEN/2:1"]'))
           .not.toBeNull();
         await expect
           .poll(() => {
             const chapter = view.container.querySelector<HTMLElement>(
-              '[data-reader-chapter="EXO/2"]',
+              '[data-reader-chapter="GEN/2"]',
             )!;
             return Math.abs(
               chapter.getBoundingClientRect().top -
@@ -673,7 +806,7 @@ describe('multi-chapter reader', () => {
                 ?.textContent,
           )
           .toBe('Genesis 1');
-        expect(view.router.history.location.pathname).toBe('/eng_test/EXO/2');
+        expect(view.router.history.location.pathname).toBe('/eng_test/GEN/2');
         await session.send('Input.dispatchMouseEvent', {
           type: 'mouseReleased',
           x,
@@ -707,7 +840,7 @@ describe('multi-chapter reader', () => {
   it('keeps the selected chapter at the top as its source loads after scrubbing', async () => {
     const source = Promise.withResolvers<string>();
     fetchSource.mockReturnValue(source.promise);
-    const view = await renderReader('', undefined, ['GEN']);
+    const view = await renderReader('', undefined, ['EXO']);
     try {
       view.container.style.width = '280px';
       const viewport = view.container.querySelector<HTMLElement>(
@@ -772,7 +905,7 @@ describe('multi-chapter reader', () => {
       });
       const chapterTopOffset = () => {
         const chapter = view.container.querySelector<HTMLElement>(
-          '[data-reader-chapter="EXO/2"]',
+          '[data-reader-chapter="GEN/2"]',
         );
         return chapter
           ? Math.abs(
@@ -784,12 +917,12 @@ describe('multi-chapter reader', () => {
       await expect.poll(chapterTopOffset).toBeLessThan(2);
       expect(
         view.container.querySelector(
-          '[data-reader-chapter="EXO/2"] [role="status"]',
+          '[data-reader-chapter="GEN/2"] [role="status"]',
         ),
       ).not.toBeNull();
-      source.resolve(sources[1].source);
+      source.resolve(sources[0].source);
       await expect
-        .poll(() => view.container.querySelector('[data-verse-id="EXO/2:1"]'))
+        .poll(() => view.container.querySelector('[data-verse-id="GEN/2:1"]'))
         .not.toBeNull();
       await expect.poll(chapterTopOffset).toBeLessThan(2);
     } finally {
@@ -798,8 +931,7 @@ describe('multi-chapter reader', () => {
     }
   });
 
-  // chapter prev/next buttons were removed, may be restored later. this was their behavior.
-  it('moves a bounded window in both directions without adding history', async () => {
+  it('scrolls within a book without adding history or loading neighboring books', async () => {
     const view = await renderReader('GEN/1:1-EXO/2:1');
     try {
       const viewport = view.container.querySelector<HTMLElement>(
@@ -838,24 +970,18 @@ describe('multi-chapter reader', () => {
         )!.disabled,
       ).toBe(true);
       await moveTo('GEN/2');
-      await moveTo('EXO/1');
-      await moveTo('EXO/2');
+      viewport.scrollTop = viewport.scrollHeight;
       expect(
-        view.container.querySelector<HTMLButtonElement>(
-          'button[aria-label="Next chapter"]',
-        )!.disabled,
-      ).toBe(true);
-      await moveTo('EXO/1');
-      await moveTo('GEN/2');
+        view.container.querySelector('[data-reader-chapter^="EXO/"]'),
+      ).toBeNull();
+      await moveTo('GEN/1');
       expect(view.router.history.length).toBe(historyLength);
       expect(view.load.mock.calls.length - loadCount).toBeLessThanOrEqual(5);
       expect(view.router.state.location.search.verses).toBe('GEN/1:1-EXO/2:1');
-      expect(view.router.state.location.maskedLocation?.search.verses).toBe(
-        'GEN/1:1-EXO/2:1',
-      );
+      expect(view.router.state.location.maskedLocation).toBeUndefined();
       expect(
         view.container.querySelectorAll('[data-selected="true"]').length,
-      ).toBe(4);
+      ).toBe(2);
     } finally {
       await view.cleanup();
     }
@@ -892,13 +1018,12 @@ describe('multi-chapter reader', () => {
           )
           .not.toBeNull();
       };
-      await scrollTo('GEN/2', 'EXO/1');
-      await scrollTo('EXO/1', 'EXO/2');
+      await scrollTo('GEN/2', 'GEN/2');
       await expect
         .poll(() => readReadingTabsState().tabs[0].position)
         .toEqual({
-          bookId: 'EXO',
-          chapter: 1,
+          bookId: 'GEN',
+          chapter: 2,
         });
       expect(readReadingTabsState().tabs[0].verses).toBe(selection);
       await view.router.navigate({ to: '/' });
@@ -913,10 +1038,10 @@ describe('multi-chapter reader', () => {
             ),
           ].map((element) => element.dataset.readerChapter),
         )
-        .toEqual(getExpectedChapterWindow('EXO/1'));
+        .toEqual(getExpectedChapterWindow('GEN/2'));
       expect(view.router.state.location.search.verses).toBe(selection);
       expect(view.router.state.location.maskedLocation?.pathname).toBe(
-        '/eng_test/EXO/1',
+        '/eng_test/GEN/2',
       );
     } finally {
       await view.cleanup();
@@ -1174,10 +1299,8 @@ describe('multi-chapter reader', () => {
         viewport.getBoundingClientRect().top +
         100;
       await expect
-        .poll(() =>
-          view.container.querySelector('[data-reader-chapter="EXO/1"]'),
-        )
-        .not.toBeNull();
+        .poll(() => view.router.history.location.pathname)
+        .toBe('/eng_test/GEN/2');
       const historyLength = view.router.history.length;
       await page.getByRole('spinbutton', { name: 'Chapter' }).click();
       await page.getByRole('option', { name: '1', exact: true }).click();
@@ -1257,11 +1380,6 @@ describe('multi-chapter reader', () => {
         target.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top +
         100;
-      await expect
-        .poll(() =>
-          view.container.querySelector('[data-reader-chapter="EXO/1"]'),
-        )
-        .not.toBeNull();
       await expect
         .poll(() => view.router.history.location.pathname)
         .toBe('/eng_test/GEN/2');
@@ -1434,7 +1552,7 @@ describe('multi-chapter reader', () => {
       '',
       undefined,
       ['GEN'],
-      undefined,
+      '/eng_test/EXO/1',
       false,
       '[data-reader-chapter] { min-height: 0; }',
     );
@@ -1460,7 +1578,7 @@ describe('multi-chapter reader', () => {
     }
   });
 
-  it('reports an unavailable neighboring book and retries loading it', async () => {
+  it('loads another book only after explicit navigation and retries a failed load', async () => {
     fetchSource.mockRejectedValue(new Error('Unavailable'));
     const view = await renderReader('', undefined, ['GEN']);
     try {
@@ -1475,6 +1593,11 @@ describe('multi-chapter reader', () => {
         target.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top +
         100;
+      expect(
+        view.container.querySelector('[data-reader-chapter^="EXO/"]'),
+      ).toBeNull();
+      expect(fetchSource).not.toHaveBeenCalled();
+      await page.getByRole('button', { name: 'Next book: Exodus' }).click();
       await expect
         .poll(
           () =>
@@ -1515,7 +1638,7 @@ describe('multi-chapter reader', () => {
       ).toEqual([]);
       expect(
         view.container.querySelectorAll('[data-selected="true"]').length,
-      ).toBe(3);
+      ).toBe(2);
     } finally {
       await view.cleanup();
     }
@@ -1525,31 +1648,31 @@ describe('multi-chapter reader', () => {
     {
       verseId: 'GEN/2:1',
       chapterId: 'GEN/2',
-      nextChapter: 'EXO/1',
+      nextChapter: 'GEN/3',
       withTab: false,
     },
     {
-      verseId: 'EXO/1:1',
-      chapterId: 'EXO/1',
-      nextChapter: 'EXO/2',
+      verseId: 'GEN/3:1',
+      chapterId: 'GEN/3',
+      nextChapter: 'GEN/4',
       withTab: false,
     },
     {
       verseId: 'GEN/2:1',
       chapterId: 'GEN/2',
-      nextChapter: 'EXO/1',
+      nextChapter: 'GEN/3',
       withTab: true,
     },
     {
-      verseId: 'EXO/1:1',
-      chapterId: 'EXO/1',
-      nextChapter: 'EXO/2',
+      verseId: 'GEN/3:1',
+      chapterId: 'GEN/3',
+      nextChapter: 'GEN/4',
       withTab: true,
     },
     {
-      verseId: 'EXO/1:1',
-      chapterId: 'EXO/1',
-      nextChapter: 'EXO/2',
+      verseId: 'GEN/3:1',
+      chapterId: 'GEN/3',
+      nextChapter: 'GEN/4',
       withTab: true,
       browserHistory: true,
     },
@@ -1566,6 +1689,24 @@ describe('multi-chapter reader', () => {
         undefined,
         undefined,
         browserHistory,
+        '',
+        {
+          ...manifest,
+          books: manifest.books.map((book) =>
+            book.id === 'GEN' ? { ...book, chapters: 4 } : book,
+          ),
+        },
+        false,
+        sources.map((entry) =>
+          entry.bookId === 'GEN'
+            ? {
+                ...entry,
+                source:
+                  entry.source +
+                  '\n\\c 3\n\\p\n\\v 1 Third\n\\c 4\n\\p\n\\v 1 Fourth',
+              }
+            : entry,
+        ),
       );
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
       try {
@@ -1573,9 +1714,7 @@ describe('multi-chapter reader', () => {
           '[data-scroll-direction="vertical"]',
         )!;
         viewport.style.height = '300px';
-        for (const id of chapterId === 'EXO/1'
-          ? ['GEN/2', chapterId]
-          : [chapterId]) {
+        for (const id of [chapterId]) {
           const target = view.container.querySelector<HTMLElement>(
             `[data-reader-chapter="${id}"]`,
           )!;
@@ -1586,7 +1725,7 @@ describe('multi-chapter reader', () => {
           await expect
             .poll(() =>
               view.container.querySelector(
-                `[data-reader-chapter="${id === 'GEN/2' ? 'EXO/1' : nextChapter}"]`,
+                `[data-reader-chapter="${nextChapter}"]`,
               ),
             )
             .not.toBeNull();
@@ -2172,7 +2311,7 @@ describe('multi-chapter reader', () => {
     }
   });
 
-  it('scrolls a late-chapter pericope into view while neighboring books load', async () => {
+  it('scrolls a late-chapter pericope into view without loading neighboring books', async () => {
     const savedTabs = localStorage.getItem('margins:reading-tabs');
     localStorage.removeItem('margins:reading-tabs');
     const lukeManifest = {
@@ -2195,23 +2334,8 @@ describe('multi-chapter reader', () => {
           '\n\\c 3\n\\p\n\\v 1 Next chapter',
       },
     ];
-    const neighboringSource = Promise.withResolvers<string>();
-    fetchSource.mockReturnValue(neighboringSource.promise);
-    const scrollIntoView = Element.prototype.scrollIntoView;
-    const scroll = vi
-      .spyOn(Element.prototype, 'scrollIntoView')
-      .mockImplementation(function (this: Element, options) {
-        scrollIntoView.call(this, options);
-        if (this.id === 'verse-LUK/2:22') {
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-              neighboringSource.resolve(
-                '\\id MRK\n\\c 16\n\\p\n\\v 1 Neighboring book',
-              ),
-            ),
-          );
-        }
-      });
+    fetchSource.mockReset();
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     const view = await renderReader(
       '',
       undefined,
@@ -2242,13 +2366,10 @@ describe('multi-chapter reader', () => {
         })
         .toBe(true);
       expect(view.container.querySelector('[data-selected]')).toBeNull();
-      await expect
-        .poll(() =>
-          view.container
-            .querySelector('[data-reader-chapter="MRK/16"]')
-            ?.getAttribute('data-reader-chapter-loaded'),
-        )
-        .toBe('true');
+      expect(
+        view.container.querySelector('[data-reader-chapter^="MRK/"]'),
+      ).toBeNull();
+      expect(fetchSource).not.toHaveBeenCalled();
       const viewport = view.container.querySelector<HTMLElement>(
         '[data-scroll-direction="vertical"]',
       )!;
@@ -2260,7 +2381,6 @@ describe('multi-chapter reader', () => {
           viewport.getBoundingClientRect().top,
       ).toBeLessThan(viewport.clientHeight * 0.4);
     } finally {
-      neighboringSource.resolve('\\id MRK\n\\c 16\n\\p\n\\v 1 Neighbor');
       scroll.mockRestore();
       fetchSource.mockReset();
       await view.cleanup();
@@ -2276,10 +2396,7 @@ describe('multi-chapter reader', () => {
         '[data-scroll-direction="vertical"]',
       )!;
       viewport.style.height = '300px';
-      for (const [chapter, next] of [
-        ['GEN/2', 'EXO/1'],
-        ['EXO/1', 'EXO/2'],
-      ]) {
+      for (const [chapter, next] of [['GEN/2', 'GEN/2']]) {
         const element = view.container.querySelector<HTMLElement>(
           `[data-reader-chapter="${chapter}"]`,
         )!;
@@ -2312,12 +2429,12 @@ describe('multi-chapter reader', () => {
           reopened.container.querySelector<HTMLInputElement>(
             '[aria-label="Book"]',
           )?.value,
-        ).toBe('Exodus');
+        ).toBe('Genesis');
         expect(
           reopened.container.querySelector<HTMLInputElement>(
             '[aria-label="Chapter"]',
           )?.value,
-        ).toBe('1');
+        ).toBe('2');
         expect(reopened.router.state.location.search.verses).toBe('GEN/1:1');
       } finally {
         await reopened.cleanup();

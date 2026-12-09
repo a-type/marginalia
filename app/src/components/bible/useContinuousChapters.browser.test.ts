@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createElement, useState } from 'react';
+import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,11 +21,12 @@ function getExpectedChapterWindow(
   translationManifest: TranslationManifest,
   location: BibleLocation,
 ) {
-  const chapterIds = translationManifest.books.flatMap((book) =>
-    Array.from(
-      { length: book.chapters },
-      (_, index) => `${book.id}/${index + 1}`,
-    ),
+  const book = translationManifest.books.find(
+    (entry) => entry.id === location.bookId,
+  )!;
+  const chapterIds = Array.from(
+    { length: book.chapters },
+    (_, index) => `${book.id}/${index + 1}`,
   );
   const activeIndex = chapterIds.indexOf(
     `${location.bookId}/${location.chapter}`,
@@ -74,14 +75,14 @@ function renderChapters(location: BibleLocation) {
 }
 
 describe('continuous chapter buffer', () => {
-  it('includes the configured chapter buffer on each side across book boundaries', () => {
+  it('keeps buffered chapters within the active book', () => {
     const location = { bookId: 'EXO', chapter: 1 };
     expect(renderChapters(location)).toBe(
       getExpectedChapterWindow(manifest, location).chapterIds.join(','),
     );
   });
 
-  it('stops at the beginning and end of the translation', () => {
+  it('stops at the beginning and end of each book', () => {
     for (const location of [
       { bookId: 'GEN', chapter: 1 },
       { bookId: 'EXO', chapter: 3 },
@@ -110,7 +111,6 @@ describe('continuous scroll space', () => {
       scrollProgress?: number;
       chapterHeight?: number;
       sources?: { bookId: string; source: string }[];
-      boundedScroll?: boolean;
       manifest?: TranslationManifest;
     } = {},
   ) {
@@ -125,9 +125,6 @@ describe('continuous scroll space', () => {
     let goToChapter: ReturnType<typeof useContinuousChapters>['goTo'];
 
     function Reader() {
-      const [boundedScroll, setBoundedScroll] = useState(
-        options.boundedScroll ?? false,
-      );
       const {
         active,
         initialPositionSettled,
@@ -154,17 +151,12 @@ describe('continuous scroll space', () => {
         translationId: readerManifest.id,
         readingPosition: options.readingPosition,
         scrollProgress: options.scrollProgress,
-        boundedScroll,
       });
       getPosition = getScrollPosition;
       goToChapter = goTo;
       return createElement(
         'div',
         null,
-        createElement('button', {
-          'data-action': 'toggle-bounded',
-          onClick: () => setBoundedScroll(!boundedScroll),
-        }),
         createElement('button', {
           'data-action': 'start',
           onClick: () => startScrubbing(1),
@@ -218,13 +210,6 @@ describe('continuous scroll space', () => {
       goTo(chapter: BibleLocation) {
         flushSync(() => goToChapter(chapter));
       },
-      toggleBounded() {
-        flushSync(() =>
-          container
-            .querySelector<HTMLButtonElement>('[data-action="toggle-bounded"]')!
-            .click(),
-        );
-      },
       get before() {
         return container.querySelector<HTMLElement>('[data-buffer="before"]')!;
       },
@@ -259,7 +244,7 @@ describe('continuous scroll space', () => {
     };
   }
 
-  it('removes millions of pixels of estimated space without moving the reading position in either direction', async () => {
+  it('excludes preceding books from the scroll range while preserving chapter progress', () => {
     const reader = renderScrollArea(
       { bookId: 'EXO', chapter: 1 },
       {
@@ -267,7 +252,7 @@ describe('continuous scroll space', () => {
           ...longManifest,
           books: longManifest.books.map((book) => ({
             ...book,
-            chapters: 1000,
+            chapters: book.id === 'EXO' ? 8 : 1000,
           })),
         },
         chapterHeight: 2000,
@@ -275,33 +260,22 @@ describe('continuous scroll space', () => {
       },
     );
     try {
-      const position = reader.getPosition();
-      expect(reader.viewport.scrollHeight).toBeGreaterThan(3_000_000);
-      reader.toggleBounded();
-      await vi.waitFor(() => {
-        expect(reader.viewport.scrollHeight).toBeLessThan(20_000);
-        expect(reader.before.getBoundingClientRect().height).toBe(0);
-        expect(reader.after.getBoundingClientRect().height).toBe(0);
-        expect(reader.getPosition()).toEqual(position);
+      expect(reader.viewport.scrollHeight).toBe(16_000);
+      expect(reader.before.getBoundingClientRect().height).toBe(0);
+      expect(reader.getPosition()?.position).toEqual({
+        bookId: 'EXO',
+        chapter: 1,
       });
-
-      reader.toggleBounded();
-      await vi.waitFor(() => {
-        expect(reader.viewport.scrollHeight).toBeGreaterThan(3_000_000);
-        expect(reader.getPosition()).toEqual(position);
-      });
+      expect(reader.getPosition()?.scrollProgress).toBeCloseTo(0.25, 2);
     } finally {
       reader.cleanup();
     }
   });
 
-  it('keeps bounded scrolling continuous across chapter windows and allows distant navigation', async () => {
-    const reader = renderScrollArea(
-      { bookId: 'GEN', chapter: 8 },
-      { boundedScroll: true },
-    );
+  it('keeps scrolling continuous within a book and allows explicit navigation to another book', async () => {
+    const reader = renderScrollArea({ bookId: 'GEN', chapter: 4 });
     try {
-      for (const id of ['EXO/2', 'GEN/8']) {
+      for (const id of ['GEN/6', 'GEN/4']) {
         const target = reader.viewport.querySelector<HTMLElement>(
           `[data-reader-chapter="${id}"]`,
         )!;
@@ -311,21 +285,21 @@ describe('continuous scroll space', () => {
         reader.viewport.dispatchEvent(new Event('scroll'));
         await vi.waitFor(() => {
           expect(reader.viewport.dataset.active).toBe(id);
-          expect(reader.getPosition()?.position).toEqual(
-            id === 'EXO/2'
-              ? { bookId: 'EXO', chapter: 2 }
-              : { bookId: 'GEN', chapter: 8 },
-          );
-          expect(reader.viewport.scrollHeight).toBeLessThanOrEqual(7 * 240);
-          expect(reader.before.getBoundingClientRect().height).toBe(0);
-          expect(reader.after.getBoundingClientRect().height).toBe(0);
+          expect(reader.getPosition()?.position).toEqual({
+            bookId: 'GEN',
+            chapter: Number(id.split('/')[1]),
+          });
+          expect(reader.viewport.scrollHeight).toBe(8 * 240);
+          expect(
+            reader.viewport.querySelector('[data-reader-chapter^="EXO/"]'),
+          ).toBeNull();
         });
       }
 
-      reader.goTo({ bookId: 'GEN', chapter: 1 });
+      reader.goTo({ bookId: 'EXO', chapter: 1 });
       await vi.waitFor(() => {
         expect(reader.getPosition()?.position).toEqual({
-          bookId: 'GEN',
+          bookId: 'EXO',
           chapter: 1,
         });
         expect(reader.viewport.scrollTop).toBe(0);
@@ -335,36 +309,28 @@ describe('continuous scroll space', () => {
     }
   });
 
-  it('scrubs only the local chapter window in bounded mode instead of jumping to translation endpoints', async () => {
-    const reader = renderScrollArea(
-      { bookId: 'EXO', chapter: 1 },
-      { boundedScroll: true },
-    );
+  it('scrubs to the active book endpoints instead of translation endpoints', async () => {
+    const reader = renderScrollArea({ bookId: 'EXO', chapter: 4 });
     try {
       reader.startScrubbing();
       reader.viewport.scrollTop = 0;
       reader.finishScrubbing();
       await vi.waitFor(() =>
-        expect(reader.viewport.dataset.active).toBe('GEN/6'),
+        expect(reader.viewport.dataset.active).toBe('EXO/1'),
       );
 
-      const last = reader.viewport.querySelector<HTMLElement>(
-        '[data-reader-chapter]:last-of-type',
-      )!;
-      const expected = last.dataset.readerChapter;
       reader.startScrubbing();
       reader.viewport.scrollTop = reader.viewport.scrollHeight;
       reader.finishScrubbing();
       await vi.waitFor(() =>
-        expect(reader.viewport.dataset.active).toBe(expected),
+        expect(reader.viewport.dataset.active).toBe('EXO/8'),
       );
-      expect(expected).not.toBe('EXO/8');
     } finally {
       reader.cleanup();
     }
   });
 
-  it('estimates space on both sides and stops at translation boundaries', () => {
+  it('estimates space on both sides and stops at book boundaries', () => {
     for (const location of [
       { bookId: 'GEN', chapter: 1 },
       { bookId: 'EXO', chapter: 1 },
@@ -391,11 +357,9 @@ describe('continuous scroll space', () => {
   it('loads the chapter reached by jumping into either estimated buffer', async () => {
     const reader = renderScrollArea({ bookId: 'EXO', chapter: 1 });
     try {
-      const chapterIds = longManifest.books.flatMap((book) =>
-        Array.from(
-          { length: book.chapters },
-          (_, index) => `${book.id}/${index + 1}`,
-        ),
+      const chapterIds = Array.from(
+        { length: 8 },
+        (_, index) => `EXO/${index + 1}`,
       );
       const window = getExpectedChapterWindow(longManifest, {
         bookId: 'EXO',
@@ -420,10 +384,10 @@ describe('continuous scroll space', () => {
 
       jumpTo(reader.before, 1.5 * 240);
       await vi.waitFor(() =>
-        expect(reader.viewport.dataset.active).toBe('GEN/2'),
+        expect(reader.viewport.dataset.active).toBe('EXO/2'),
       );
       const active = reader.viewport.querySelector<HTMLElement>(
-        '[data-reader-chapter="GEN/2"]',
+        '[data-reader-chapter="EXO/2"]',
       )!;
       expect(
         reader.viewport.getBoundingClientRect().top -
@@ -441,7 +405,7 @@ describe('continuous scroll space', () => {
         bookId: 'EXO',
         chapter: 1,
       });
-      const { chaptersBefore, chaptersAfter } = expectedWindow;
+      const { chaptersAfter } = expectedWindow;
       const averageHeight =
         ((expectedWindow.chapterIds.length - 1) * 240 + 480) /
         expectedWindow.chapterIds.length;
@@ -454,8 +418,8 @@ describe('continuous scroll space', () => {
       const top = active.getBoundingClientRect().top;
       later.style.height = '480px';
       await vi.waitFor(() =>
-        expect(reader.before.getBoundingClientRect().height).toBeCloseTo(
-          chaptersBefore * averageHeight,
+        expect(reader.after.getBoundingClientRect().height).toBeCloseTo(
+          chaptersAfter * averageHeight,
           1,
         ),
       );

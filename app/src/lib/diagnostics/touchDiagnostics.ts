@@ -17,7 +17,7 @@ type ViewportState = {
   clientHeight: number;
   overflowY: string;
   touchAction: string;
-  scrollMode: 'bounded' | 'full' | null;
+  scrollMode: 'book' | 'bounded' | 'full' | null;
 };
 
 type TimelineEntry = { t: number; kind: string } & Record<string, unknown>;
@@ -245,11 +245,13 @@ function readViewport(viewport = getViewport()): ViewportState | null {
     overflowY: style.overflowY,
     touchAction: style.touchAction,
     scrollMode:
-      viewport.dataset.readerScrollMode === 'bounded'
-        ? 'bounded'
-        : viewport.dataset.readerScrollMode === 'full'
-          ? 'full'
-          : null,
+      viewport.dataset.readerScrollMode === 'book'
+        ? 'book'
+        : viewport.dataset.readerScrollMode === 'bounded'
+          ? 'bounded'
+          : viewport.dataset.readerScrollMode === 'full'
+            ? 'full'
+            : null,
   };
 }
 
