@@ -9,6 +9,7 @@ const MISS_MAX_SCROLL_PX = 8;
 const MAX_MISSES = 50;
 const MAX_RECENT_GESTURES = 50;
 const MAX_TIMELINE = 2000;
+const MAX_SUMMARIES = 3000;
 
 type ViewportState = {
   top: number;
@@ -22,6 +23,8 @@ type TimelineEntry = { t: number; kind: string } & Record<string, unknown>;
 
 type ActiveGesture = {
   start: number;
+  /** Milliseconds since the reader viewport last scrolled; null if it never did. */
+  idleMs: number | null;
   handlerDelay: number;
   x: number;
   y: number;
@@ -61,10 +64,23 @@ export type TouchGestureRecord = ActiveGesture & {
   >[];
 };
 
+/** [path, scrollTop at start, idleMs, duration, fingerDy, scrolled, miss] */
+type GestureSummary = [
+  string,
+  number | null,
+  number | null,
+  number,
+  number,
+  number | null,
+  0 | 1,
+];
+
 type PersistedSession = {
   startedAt: string;
   gestureCount: number;
   misses: TouchGestureRecord[];
+  summaryColumns: string[];
+  summaries: GestureSummary[];
 };
 
 export type TouchDiagnosticsSnapshot = {
@@ -91,6 +107,7 @@ let timeline: TimelineEntry[] = [];
 let recentGestures: TouchGestureRecord[] = [];
 let current: ActiveGesture | null = null;
 let currentTarget: EventTarget | null = null;
+let lastViewportScroll: number | null = null;
 
 export function subscribeTouchDiagnostics(listener: () => void) {
   listeners.add(listener);
@@ -127,6 +144,16 @@ export function startTouchDiagnostics() {
     startedAt: new Date().toISOString(),
     gestureCount: 0,
     misses: [],
+    summaryColumns: [
+      'path',
+      'top',
+      'idleMs',
+      'durationMs',
+      'fingerDy',
+      'scrolled',
+      'miss',
+    ],
+    summaries: [],
   };
   persist();
   install();
@@ -253,6 +280,7 @@ function uninstall() {
   cleanups = [];
   current = null;
   currentTarget = null;
+  lastViewportScroll = null;
 }
 
 function installScrollHooks() {
@@ -357,6 +385,7 @@ function installObservers() {
 
 function onScroll(event: Event) {
   if (event.target === getViewport()) {
+    lastViewportScroll = now();
     if (current) current.viewportScrolls++;
     return;
   }
@@ -388,6 +417,7 @@ function onTouchStart(event: TouchEvent) {
   currentTarget = event.target;
   current = {
     start: now(),
+    idleMs: lastViewportScroll === null ? null : now() - lastViewportScroll,
     handlerDelay: Math.round(performance.now() - event.timeStamp),
     x: Math.round(touch.clientX),
     y: Math.round(touch.clientY),
@@ -480,6 +510,16 @@ function classify(gesture: ActiveGesture, end: number, endType: string) {
     if (session.misses.length > MAX_MISSES) session.misses.shift();
     navigator.vibrate?.(60);
   }
+  session.summaries.push([
+    entry.path,
+    entry.viewportBefore?.top ?? null,
+    entry.idleMs,
+    end - gesture.start,
+    fingerDy,
+    scrolled,
+    entry.miss ? 1 : 0,
+  ]);
+  if (session.summaries.length > MAX_SUMMARIES) session.summaries.shift();
   recentGestures.push(entry);
   if (recentGestures.length > MAX_RECENT_GESTURES) recentGestures.shift();
   session.gestureCount++;
