@@ -22,6 +22,7 @@ export function useContinuousChapters({
   translationId,
   readingPosition,
   scrollProgress,
+  boundedScroll = false,
 }: {
   location: BibleLocation;
   manifest: TranslationManifest;
@@ -29,6 +30,7 @@ export function useContinuousChapters({
   translationId: string;
   readingPosition: BibleLocation | undefined;
   scrollProgress?: number;
+  boundedScroll?: boolean;
 }) {
   const [controller] = useState(
     () =>
@@ -89,6 +91,7 @@ export function useContinuousChapters({
         after: afterElement,
       },
       manifest,
+      boundedScroll,
     );
     return () => controller.prepareForCommit();
   }, [
@@ -96,6 +99,7 @@ export function useContinuousChapters({
     manifest,
     renderKey,
     sourceKey,
+    boundedScroll,
     before,
     after,
     scrubLocation === null,

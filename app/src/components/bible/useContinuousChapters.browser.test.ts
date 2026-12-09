@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -110,8 +110,11 @@ describe('continuous scroll space', () => {
       scrollProgress?: number;
       chapterHeight?: number;
       sources?: { bookId: string; source: string }[];
+      boundedScroll?: boolean;
+      manifest?: TranslationManifest;
     } = {},
   ) {
+    const readerManifest = options.manifest ?? longManifest;
     const client = new QueryClient();
     const container = document.createElement('div');
     document.body.append(container);
@@ -119,8 +122,12 @@ describe('continuous scroll space', () => {
     let getPosition: ReturnType<
       typeof useContinuousChapters
     >['getScrollPosition'];
+    let goToChapter: ReturnType<typeof useContinuousChapters>['goTo'];
 
     function Reader() {
+      const [boundedScroll, setBoundedScroll] = useState(
+        options.boundedScroll ?? false,
+      );
       const {
         active,
         initialPositionSettled,
@@ -134,23 +141,30 @@ describe('continuous scroll space', () => {
         startScrubbing,
         finishScrubbing,
         getScrollPosition,
+        goTo,
       } = useContinuousChapters({
         location,
-        manifest: longManifest,
+        manifest: readerManifest,
         sources:
           options.sources ??
-          longManifest.books.map((book) => ({
+          readerManifest.books.map((book) => ({
             bookId: book.id,
             source: 'source',
           })),
-        translationId: longManifest.id,
+        translationId: readerManifest.id,
         readingPosition: options.readingPosition,
         scrollProgress: options.scrollProgress,
+        boundedScroll,
       });
       getPosition = getScrollPosition;
+      goToChapter = goTo;
       return createElement(
         'div',
         null,
+        createElement('button', {
+          'data-action': 'toggle-bounded',
+          onClick: () => setBoundedScroll(!boundedScroll),
+        }),
         createElement('button', {
           'data-action': 'start',
           onClick: () => startScrubbing(1),
@@ -201,6 +215,16 @@ describe('continuous scroll space', () => {
       getPosition() {
         return getPosition();
       },
+      goTo(chapter: BibleLocation) {
+        flushSync(() => goToChapter(chapter));
+      },
+      toggleBounded() {
+        flushSync(() =>
+          container
+            .querySelector<HTMLButtonElement>('[data-action="toggle-bounded"]')!
+            .click(),
+        );
+      },
       get before() {
         return container.querySelector<HTMLElement>('[data-buffer="before"]')!;
       },
@@ -223,7 +247,7 @@ describe('continuous scroll space', () => {
       },
       loadBook(bookId: string) {
         client.setQueryData(
-          ['reader-book-source', longManifest.id, bookId],
+          ['reader-book-source', readerManifest.id, bookId],
           'source',
         );
       },
@@ -234,6 +258,111 @@ describe('continuous scroll space', () => {
       },
     };
   }
+
+  it('removes millions of pixels of estimated space without moving the reading position in either direction', async () => {
+    const reader = renderScrollArea(
+      { bookId: 'EXO', chapter: 1 },
+      {
+        manifest: {
+          ...longManifest,
+          books: longManifest.books.map((book) => ({
+            ...book,
+            chapters: 1000,
+          })),
+        },
+        chapterHeight: 2000,
+        scrollProgress: 0.25,
+      },
+    );
+    try {
+      const position = reader.getPosition();
+      expect(reader.viewport.scrollHeight).toBeGreaterThan(3_000_000);
+      reader.toggleBounded();
+      await vi.waitFor(() => {
+        expect(reader.viewport.scrollHeight).toBeLessThan(20_000);
+        expect(reader.before.getBoundingClientRect().height).toBe(0);
+        expect(reader.after.getBoundingClientRect().height).toBe(0);
+        expect(reader.getPosition()).toEqual(position);
+      });
+
+      reader.toggleBounded();
+      await vi.waitFor(() => {
+        expect(reader.viewport.scrollHeight).toBeGreaterThan(3_000_000);
+        expect(reader.getPosition()).toEqual(position);
+      });
+    } finally {
+      reader.cleanup();
+    }
+  });
+
+  it('keeps bounded scrolling continuous across chapter windows and allows distant navigation', async () => {
+    const reader = renderScrollArea(
+      { bookId: 'GEN', chapter: 8 },
+      { boundedScroll: true },
+    );
+    try {
+      for (const id of ['EXO/2', 'GEN/8']) {
+        const target = reader.viewport.querySelector<HTMLElement>(
+          `[data-reader-chapter="${id}"]`,
+        )!;
+        reader.viewport.scrollTop +=
+          target.getBoundingClientRect().top -
+          reader.viewport.getBoundingClientRect().top;
+        reader.viewport.dispatchEvent(new Event('scroll'));
+        await vi.waitFor(() => {
+          expect(reader.viewport.dataset.active).toBe(id);
+          expect(reader.getPosition()?.position).toEqual(
+            id === 'EXO/2'
+              ? { bookId: 'EXO', chapter: 2 }
+              : { bookId: 'GEN', chapter: 8 },
+          );
+          expect(reader.viewport.scrollHeight).toBeLessThanOrEqual(7 * 240);
+          expect(reader.before.getBoundingClientRect().height).toBe(0);
+          expect(reader.after.getBoundingClientRect().height).toBe(0);
+        });
+      }
+
+      reader.goTo({ bookId: 'GEN', chapter: 1 });
+      await vi.waitFor(() => {
+        expect(reader.getPosition()?.position).toEqual({
+          bookId: 'GEN',
+          chapter: 1,
+        });
+        expect(reader.viewport.scrollTop).toBe(0);
+      });
+    } finally {
+      reader.cleanup();
+    }
+  });
+
+  it('scrubs only the local chapter window in bounded mode instead of jumping to translation endpoints', async () => {
+    const reader = renderScrollArea(
+      { bookId: 'EXO', chapter: 1 },
+      { boundedScroll: true },
+    );
+    try {
+      reader.startScrubbing();
+      reader.viewport.scrollTop = 0;
+      reader.finishScrubbing();
+      await vi.waitFor(() =>
+        expect(reader.viewport.dataset.active).toBe('GEN/6'),
+      );
+
+      const last = reader.viewport.querySelector<HTMLElement>(
+        '[data-reader-chapter]:last-of-type',
+      )!;
+      const expected = last.dataset.readerChapter;
+      reader.startScrubbing();
+      reader.viewport.scrollTop = reader.viewport.scrollHeight;
+      reader.finishScrubbing();
+      await vi.waitFor(() =>
+        expect(reader.viewport.dataset.active).toBe(expected),
+      );
+      expect(expected).not.toBe('EXO/8');
+    } finally {
+      reader.cleanup();
+    }
+  });
 
   it('estimates space on both sides and stops at translation boundaries', () => {
     for (const location of [

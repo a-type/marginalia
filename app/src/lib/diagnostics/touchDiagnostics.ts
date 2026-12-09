@@ -17,6 +17,7 @@ type ViewportState = {
   clientHeight: number;
   overflowY: string;
   touchAction: string;
+  scrollMode: 'bounded' | 'full' | null;
 };
 
 type TimelineEntry = { t: number; kind: string } & Record<string, unknown>;
@@ -64,7 +65,7 @@ export type TouchGestureRecord = ActiveGesture & {
   >[];
 };
 
-/** [path, scrollTop at start, idleMs, duration, fingerDy, scrolled, miss] */
+/** Columns are named in the report's summaryColumns. */
 type GestureSummary = [
   string,
   number | null,
@@ -73,6 +74,8 @@ type GestureSummary = [
   number,
   number | null,
   0 | 1,
+  ViewportState['scrollMode'],
+  number | null,
 ];
 
 type PersistedSession = {
@@ -152,6 +155,8 @@ export function startTouchDiagnostics() {
       'fingerDy',
       'scrolled',
       'miss',
+      'scrollMode',
+      'max',
     ],
     summaries: [],
   };
@@ -167,6 +172,10 @@ export function resumeTouchDiagnostics() {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) return;
     session = JSON.parse(stored) as PersistedSession;
+    if (session.summaryColumns.length === 7) {
+      session.summaryColumns.push('scrollMode', 'max');
+      session.summaries.forEach((summary) => summary.push(null, null));
+    }
   } catch {
     localStorage.removeItem(STORAGE_KEY);
     return;
@@ -235,6 +244,12 @@ function readViewport(viewport = getViewport()): ViewportState | null {
     clientHeight: viewport.clientHeight,
     overflowY: style.overflowY,
     touchAction: style.touchAction,
+    scrollMode:
+      viewport.dataset.readerScrollMode === 'bounded'
+        ? 'bounded'
+        : viewport.dataset.readerScrollMode === 'full'
+          ? 'full'
+          : null,
   };
 }
 
@@ -518,6 +533,8 @@ function classify(gesture: ActiveGesture, end: number, endType: string) {
     fingerDy,
     scrolled,
     entry.miss ? 1 : 0,
+    before?.scrollMode ?? null,
+    before?.max ?? null,
   ]);
   if (session.summaries.length > MAX_SUMMARIES) session.summaries.shift();
   recentGestures.push(entry);

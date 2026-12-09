@@ -445,6 +445,15 @@ In Settings, **Check for updates** explicitly checks the service worker for a ne
 app version. When an update is ready, **Update and reload** appears beside it;
 selecting it applies the update and reloads the app.
 
+Settings also includes **Bounded scroll range (diagnostic)** for investigating
+missed touch scrolling. It removes the estimated spacers outside the nearby
+chapter window, preserving the reading position and native scrolling. This
+opt-in setting persists across restarts; turn it off to restore the normal
+whole-translation scroll range. While enabled, use chapter navigation rather
+than the scrollbar for distant jumps. Touch diagnostic JSON labels each gesture
+summary with `scrollMode` (`full` or `bounded`) and the starting maximum scroll
+offset (`max`), so both modes can be compared in one recording.
+
 WEB starts downloading in the background by default. Deleting WEB suppresses
 future automatic downloads until the user explicitly downloads it again. Other
 known translations are fetched a book at a time for ordinary reading; use

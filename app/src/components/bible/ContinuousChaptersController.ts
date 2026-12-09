@@ -65,6 +65,7 @@ export class ContinuousChaptersController {
   private frame: number | null = null;
   private pointerId: number | null = null;
   private buffersNeedUpdate = false;
+  private boundedScroll = false;
 
   constructor(
     private manifest: TranslationManifest,
@@ -113,9 +114,14 @@ export class ContinuousChaptersController {
     }
   }
 
-  commit(elements: Elements, manifest: TranslationManifest) {
+  commit(
+    elements: Elements,
+    manifest: TranslationManifest,
+    boundedScroll = false,
+  ) {
     this.elements = elements;
     this.manifest = manifest;
+    this.boundedScroll = boundedScroll;
     this.window = getChapterWindow(this.manifest, this.snapshot.active);
     this.chapters = [
       ...elements.content.querySelectorAll<HTMLElement>(
@@ -194,8 +200,8 @@ export class ContinuousChaptersController {
       ? this.getMostVisibleChapter()
       : undefined;
     const top = visible?.getBoundingClientRect().top;
-    elements.before.style.height = `${this.window.before * this.averageHeight}px`;
-    elements.after.style.height = `${this.window.after * this.averageHeight}px`;
+    elements.before.style.height = `${this.boundedScroll ? 0 : this.window.before * this.averageHeight}px`;
+    elements.after.style.height = `${this.boundedScroll ? 0 : this.window.after * this.averageHeight}px`;
     if (this.window.after === 0) {
       const last = this.chapters.at(-1);
       const remaining = last
@@ -366,6 +372,8 @@ export class ContinuousChaptersController {
 
   private getEstimatedLocation() {
     if (!this.elements || this.averageHeight <= 0) return undefined;
+    if (this.boundedScroll)
+      return this.locationForElement(this.getMostVisibleChapter());
     const { viewport } = this.elements;
     const maxScroll = viewport.scrollHeight - viewport.clientHeight;
     if (viewport.scrollTop <= 0) return this.getChapterAtIndex(0);

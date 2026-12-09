@@ -23,6 +23,7 @@ import type { TranslationManifest } from '../../lib/bible/source';
 import { rememberTranslation } from '../../lib/bible/source';
 import type { VerseId } from '../../lib/bible/verse';
 import { parseVerseId } from '../../lib/bible/verse';
+import { useBoundedReaderScroll } from '../../lib/diagnostics/useBoundedReaderScroll';
 import type { ChapterHighlightSnapshot } from '../../lib/highlights/collections';
 import { reconcileChapterHighlights } from '../../lib/highlights/reconcile';
 import { chapterAnnotationsQueryOptions } from '../../queries/annotations';
@@ -151,6 +152,7 @@ function BibleReaderContent({
       : undefined);
   const restoredScrollProgress =
     tabScrollProgress ?? restoredTranslationPosition?.scrollProgress;
+  const [boundedScroll] = useBoundedReaderScroll();
   const {
     active,
     initialPositionSettled,
@@ -173,6 +175,7 @@ function BibleReaderContent({
     translationId,
     readingPosition: restoredPosition,
     scrollProgress: restoredScrollProgress,
+    boundedScroll,
   });
   const readingScrollPositionRef = useRef(getScrollPosition);
   readingScrollPositionRef.current = getScrollPosition;
@@ -331,7 +334,11 @@ function BibleReaderContent({
             if (event.target === viewportRef.current) onScroll();
           }}
         >
-          <ScrollArea.Viewport direction="vertical" ref={viewportRef}>
+          <ScrollArea.Viewport
+            direction="vertical"
+            ref={viewportRef}
+            data-reader-scroll-mode={boundedScroll ? 'bounded' : 'full'}
+          >
             <div className={cls.chapterContent} ref={contentRef}>
               <div className={cls.chapterBuffer} ref={beforeRef} aria-hidden />
               {chapters.map((chapter, index) => {

@@ -1,5 +1,5 @@
 import { Box, Button, Icon, Text } from '@a-type/ui';
-import { useSyncExternalStore } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 
 import { m } from '#/paraglide/messages';
 import {
@@ -9,6 +9,7 @@ import {
   subscribeTouchDiagnostics,
   type TouchDiagnosticsReport,
 } from '../../lib/diagnostics/touchDiagnostics';
+import { useBoundedReaderScroll } from '../../lib/diagnostics/useBoundedReaderScroll';
 
 export function useTouchDiagnostics() {
   return useSyncExternalStore(
@@ -31,6 +32,32 @@ function downloadReport(report: TouchDiagnosticsReport) {
 }
 
 export function TouchDiagnosticsControls() {
+  return (
+    <Box col gap="sm">
+      <BoundedReaderScrollControl />
+      <TouchRecordingControls />
+    </Box>
+  );
+}
+
+function BoundedReaderScrollControl() {
+  const [bounded, setBounded] = useBoundedReaderScroll();
+  const id = useId();
+  return (
+    <Box col gap="sm">
+      <Button
+        toggled={bounded}
+        onClick={() => setBounded(!bounded)}
+        aria-describedby={id}
+      >
+        {m.touch_diagnostics_bounded_scroll()}
+      </Button>
+      <Text id={id}>{m.touch_diagnostics_bounded_scroll_description()}</Text>
+    </Box>
+  );
+}
+
+function TouchRecordingControls() {
   const { running, gestureCount, missCount } = useTouchDiagnostics();
   if (!running)
     return (
