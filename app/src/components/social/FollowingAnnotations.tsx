@@ -38,7 +38,7 @@ export function FollowingAnnotations({
   return (
     <section className={cls.feed} aria-label={m.social_feed_title()}>
       {feed.isPending && (
-        <Box>
+        <Box col>
           <p role="status" className="sr-only">
             {m.social_feed_loading()}
           </p>
