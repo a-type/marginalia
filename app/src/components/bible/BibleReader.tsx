@@ -3,7 +3,13 @@ import { useDbClient } from '@tanstack/react-db';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useLocation, useRouter } from '@tanstack/react-router';
 import type { RefObject } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { logger } from '#/logger';
 import { m } from '#/paraglide/messages';
@@ -175,8 +181,6 @@ function BibleReaderContent({
     readingPosition: restoredPosition,
     scrollProgress: restoredScrollProgress,
   });
-  const readingScrollPositionRef = useRef(getScrollPosition);
-  readingScrollPositionRef.current = getScrollPosition;
   const toolbarRef = useSize<HTMLDivElement>(({ height }) => {
     contentRef.current?.style.setProperty(
       '--reader-toolbar-height',
@@ -294,7 +298,7 @@ function BibleReaderContent({
     location,
     translationId,
     viewportRef,
-    readingScrollPositionRef,
+    getScrollPosition,
     initialPositionSettled,
   );
   useSyncReadingMask(
@@ -598,9 +602,10 @@ function useStoreReadingTabScrollPosition(
   location: BibleLocation,
   translationId: string,
   viewportRef: RefObject<HTMLDivElement | null>,
-  scrollPositionRef: { current: () => ReadingScrollPosition | undefined },
+  getScrollPosition: () => ReadingScrollPosition | undefined,
   initialPositionSettled: boolean,
 ) {
+  const readScrollPosition = useEffectEvent(getScrollPosition);
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!initialPositionSettled || !activeReadingTabId || !viewport) return;
@@ -620,7 +625,7 @@ function useStoreReadingTabScrollPosition(
       );
     };
     const onScroll = () => {
-      const current = scrollPositionRef.current();
+      const current = readScrollPosition();
       if (!current) return;
       pending = current;
       if (timeout !== undefined) clearTimeout(timeout);
@@ -640,7 +645,6 @@ function useStoreReadingTabScrollPosition(
     location,
     translationId,
     viewportRef,
-    scrollPositionRef,
     initialPositionSettled,
   ]);
 }
