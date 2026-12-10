@@ -1,6 +1,6 @@
+import { m } from '#/paraglide/messages';
 import { Box, Button, Text } from '@a-type/ui';
 import { useMutation } from '@tanstack/react-query';
-import { m } from '#/paraglide/messages';
 import { checkForUpdate, updateApp, useIsUpdateAvailable } from './updateState';
 
 export function UpdateControls() {

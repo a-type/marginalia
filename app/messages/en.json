@@ -222,14 +222,18 @@
   "install_hint": "Install the app to your homescreen?",
   "bible_search_group_by_category": "By category",
   "bible_search_group_by_book": "By book",
-  "touch_diagnostics_start": "Start touch scroll diagnostics",
-  "touch_diagnostics_finish": "Finish & download diagnostics",
-  "touch_diagnostics_status": "Recording touch diagnostics: {gestures} gestures, {misses} missed scrolls",
   "updates_check": "Check for updates",
   "updates_install": "Update and reload",
   "updates_checked": "Check complete. Available updates appear here when ready.",
   "updates_check_error": "Could not check for updates. Check your connection and try again. Updates are unavailable if the service worker has not registered.",
   "updates_install_error": "Could not apply the update. Please try again.",
   "bible_previous_book": "Previous book: {book}",
-  "bible_next_book": "Next book: {book}"
+  "bible_next_book": "Next book: {book}",
+  "spicy_chunky_sawfish_skip": "Home",
+  "bald_full_hare_treasure": "Last tab",
+  "fit_factual_cow_coax": "On app start, open:",
+  "alert_strong_kangaroo_pause": "Choose what page is shown when you first open the app",
+  "top_good_macaw_ask": "Search provider",
+  "weak_moving_jannes_list": "Which web search provider is used to look up verses in unavailable translations",
+  "blue_any_dingo_tickle": "Theme"
 }

@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { HomeContent } from '#/components/home/HomeContent';
+import { getShowHomeOnStartup } from '#/components/home/useShowHomeOnStartup';
 import { readStoredTranslationId } from '#/lib/bible/source';
 import { followingAnnotationsQueryOptions } from '#/queries/social';
 import { currentUserDidQueryOptions } from '#/queries/user';
@@ -16,9 +17,10 @@ import { lectionaryReadingsQueryOptions } from '../queries/lectionary';
 
 export const Route = createFileRoute('/')({
   loader: async ({ location, context }) => {
-    const tab = location.state.skipHomeRestore
-      ? undefined
-      : getMostRecentlyVisitedReadingTab();
+    const tab =
+      location.state.skipHomeRestore || getShowHomeOnStartup()
+        ? undefined
+        : getMostRecentlyVisitedReadingTab();
     if (tab) {
       visitReadingTab(tab.id);
       throw redirect({
