@@ -9,18 +9,19 @@ import {
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { listFollowingAnnotationsPage } from '../../lib/annotations/functions';
 import { profilesForDidsQueryOptions } from '../../queries/social';
 import { translationBookVersesQueryOptions } from '../../queries/translations';
+import { getScrollRestorationKey } from '../../scrollRestoration';
 import { FollowingAnnotations } from './FollowingAnnotations';
 
 vi.mock('../../lib/annotations/functions', () => ({
   listFollowingAnnotationsPage: vi.fn(),
 }));
 
-it('shows two-line previews, appends the next page, and opens an annotation in a reading tab', async () => {
+it('opens a whole feed item and restores loaded pages and scroll position on return', async () => {
   const accountDid = 'did:plc:reader';
   const authorDid = 'did:plc:friend';
   const firstId = `at://${authorDid}/com.marginsbible.annotation/first`;
@@ -59,7 +60,7 @@ it('shows two-line previews, appends the next page, and opens an annotation in a
       : { annotations: [annotation], cursor: 'next' },
   );
   const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity } },
+    defaultOptions: { queries: { staleTime: Infinity, gcTime: 50 } },
   });
   client.setQueryData(profilesForDidsQueryOptions([authorDid]).queryKey, [
     {
@@ -97,18 +98,38 @@ it('shows two-line previews, appends the next page, and opens an annotation in a
   const rootRoute = createRootRoute();
   const feedRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/social',
+    path: '/',
     component: () =>
-      createElement(FollowingAnnotations, { accountDid, translationId }),
+      createElement(
+        'div',
+        {
+          'data-scroll-restoration-id': 'home',
+          style: { height: '120px', overflow: 'auto' },
+        },
+        createElement(FollowingAnnotations, { accountDid, translationId }),
+      ),
   });
   const readerRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/$translation/$book/$chapter',
-    component: () => createElement('p', null, 'Reading tab'),
+    component: () =>
+      createElement(
+        'button',
+        {
+          onClick: () =>
+            void router.navigate({
+              to: '/',
+              state: { skipHomeRestore: true },
+            }),
+        },
+        'Return home',
+      ),
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([feedRoute, readerRoute]),
-    history: createMemoryHistory({ initialEntries: ['/social'] }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+    scrollRestoration: true,
+    getScrollRestorationKey,
   });
   vi.spyOn(router, 'startViewTransition').mockImplementation((update) =>
     update(),
@@ -130,13 +151,21 @@ it('shows two-line previews, appends the next page, and opens an annotation in a
       ),
     );
     await expect.element(page.getByText('@friend.example')).toBeVisible();
-    expect(container.querySelector('article img')?.getAttribute('src')).toMatch(
-      /^data:image/,
-    );
+    await expect
+      .poll(() => container.querySelector('article img')?.getAttribute('src'))
+      .toMatch(/^data:image/);
     await expect
       .element(page.getByText(/Second verse in the current translation/))
       .toBeVisible();
     await expect.element(page.getByText(/A long observation/)).toBeVisible();
+    expect(container.querySelector('article')?.textContent).not.toContain(
+      'Open in context',
+    );
+    const postAction = container.querySelector('article button')!;
+    expect(getComputedStyle(postAction).backgroundColor).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    expect(getComputedStyle(postAction).borderStyle).toBe('none');
     const excerpts = container.querySelectorAll<HTMLElement>(
       'article blockquote, article p',
     );
@@ -145,6 +174,17 @@ it('shows two-line previews, appends the next page, and opens an annotation in a
       expect(getComputedStyle(excerpt).webkitLineClamp).toBe('2');
       expect(excerpt.scrollHeight).toBeGreaterThan(excerpt.clientHeight);
     }
+    const author = container.querySelector('article header')!;
+    const authorRect = author.getBoundingClientRect();
+    expect(
+      document
+        .elementFromPoint(
+          authorRect.left + authorRect.width / 2,
+          authorRect.top + authorRect.height / 2,
+        )
+        ?.closest('button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Open in context: annotation by @friend.example');
 
     await page.getByRole('button', { name: 'Load more annotations' }).click();
     await expect.element(page.getByText('Earlier observation.')).toBeVisible();
@@ -153,17 +193,55 @@ it('shows two-line previews, appends the next page, and opens an annotation in a
       .element(page.getByRole('button', { name: 'Load more annotations' }))
       .not.toBeInTheDocument();
 
-    await page
-      .getByRole('button', { name: /Open in context/ })
-      .first()
-      .click();
-    await expect.element(page.getByText('Reading tab')).toBeVisible();
+    const scrollArea = container.querySelector<HTMLElement>(
+      '[data-scroll-restoration-id="home"]',
+    )!;
+    scrollArea.scrollTop = scrollArea.scrollHeight;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const scrollTop = scrollArea.scrollTop;
+    expect(scrollTop).toBeGreaterThan(0);
+
+    const excerpt = page.getByText('Earlier observation.').element();
+    const rect = excerpt.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
+    expect(hit?.closest('button')?.getAttribute('aria-label')).toBe(
+      'Open in context: annotation by @friend.example',
+    );
+    (hit as HTMLElement).click();
+    await expect.element(page.getByText('Return home')).toBeVisible();
     expect(router.state.location.pathname).toBe('/eng_asv/JHN/3');
     expect(router.state.location.search).toMatchObject({
       verses: 'JHN/3:1,JHN/3:2',
-      annotation: firstId,
+      annotation: secondId,
     });
     expect(router.state.location.state.activeReadingTabId).toBeTruthy();
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await page.getByRole('button', { name: 'Return home' }).click();
+    await expect.element(page.getByText('Earlier observation.')).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          container.querySelector<HTMLElement>(
+            '[data-scroll-restoration-id="home"]',
+          )?.scrollTop,
+      )
+      .toBe(scrollTop);
+    expect(loadPage).toHaveBeenCalledTimes(2);
+    const firstPost = page
+      .getByRole('button', { name: /Open in context/ })
+      .first()
+      .element() as HTMLButtonElement;
+    firstPost.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByText('Return home')).toBeVisible();
+    expect(router.state.location.search).toMatchObject({
+      annotation: firstId,
+    });
   } finally {
     root.unmount();
     container.remove();

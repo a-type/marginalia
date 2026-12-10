@@ -21,7 +21,7 @@ import { formatLectionaryDate } from '../lib/lectionary';
 import { lectionaryReadingsQueryOptions } from '../queries/lectionary';
 
 export const Route = createFileRoute('/')({
-  loader: ({ location, context }) => {
+  loader: async ({ location, context }) => {
     const tab = location.state.skipHomeRestore
       ? undefined
       : getMostRecentlyVisitedReadingTab();
@@ -33,9 +33,20 @@ export const Route = createFileRoute('/')({
       });
     }
     if (getVisitedBefore()) {
-      void context.queryClient.prefetchQuery(
+      const lectionary = context.queryClient.prefetchQuery(
         lectionaryReadingsQueryOptions(formatLectionaryDate(new Date()), 'rcl'),
       );
+      const did = context.queryClient.getQueryData(
+        currentUserDidQueryOptions.queryKey,
+      );
+      if (
+        did &&
+        context.queryClient.getQueryData(
+          followingAnnotationsQueryOptions(did).queryKey,
+        )
+      ) {
+        await lectionary;
+      }
     }
 
     void context.queryClient
@@ -59,11 +70,17 @@ function HomePage() {
   return (
     <AppShell>
       <InstallHint content={m.install_hint()} />
-      <ScrollArea>
-        <ScrollArea.Content>
-          {!visitedBefore ? <Introduction /> : <LoggedInContent />}
-        </ScrollArea.Content>
-      </ScrollArea>
+      <ScrollArea.Root>
+        <ScrollArea.Viewport data-scroll-restoration-id="home">
+          <ScrollArea.Content>
+            {!visitedBefore ? <Introduction /> : <LoggedInContent />}
+          </ScrollArea.Content>
+          <ScrollArea.ViewportFades />
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar />
+        <ScrollArea.Scrollbar orientation="horizontal" />
+        <ScrollArea.Corner />
+      </ScrollArea.Root>
     </AppShell>
   );
 }

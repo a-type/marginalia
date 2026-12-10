@@ -38,7 +38,8 @@ export const followingAnnotationsQueryOptions = (accountDid: string) =>
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage, _pages, _lastPageParam, pageParams) =>
       pageParams.includes(lastPage.cursor) ? undefined : lastPage.cursor,
-    staleTime: 30_000,
+    staleTime: Infinity,
+    gcTime: Infinity,
   });
 
 export const currentProfileQueryOptions = queryOptions({

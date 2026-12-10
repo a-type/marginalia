@@ -87,9 +87,12 @@ function FeedPage({
   annotations: FeedAnnotation[];
   translationId: string;
 }) {
-  const { data: profiles } = useQuery(
-    profilesForDidsQueryOptions(annotations.map(({ authorDid }) => authorDid)),
-  );
+  const { data: profiles } = useQuery({
+    ...profilesForDidsQueryOptions(
+      annotations.map(({ authorDid }) => authorDid),
+    ),
+    gcTime: Infinity,
+  });
   const byDid = new Map(
     profiles?.map((profile) => [profile.authorDid, profile]),
   );
@@ -117,9 +120,10 @@ function AnnotationPost({
     ...new Set(annotation.verses.map((id) => parseVerseId(id).bookId)),
   ];
   const books = useQueries({
-    queries: bookIds.map((id) =>
-      translationBookVersesQueryOptions(translationId, id),
-    ),
+    queries: bookIds.map((id) => ({
+      ...translationBookVersesQueryOptions(translationId, id),
+      gcTime: Infinity,
+    })),
   });
   const ids = new Set(annotation.verses);
   const matches = new Map(
@@ -156,27 +160,24 @@ function AnnotationPost({
           {annotation.comment}
         </p>
       </div>
-      <footer>
-        <Button
-          size="small"
-          disabled={!verses.length}
-          aria-label={m.social_feed_open_by({ handle })}
-          onClick={() => {
-            const first = verses.at(0);
-            if (!first) return;
-            const { bookId, chapter } = parseVerseId(first);
-            addReadingTab({
-              translation: translationId,
-              book: bookId,
-              chapter,
-              verses: verses.join(','),
-              annotation: annotation.id,
-            });
-          }}
-        >
-          {m.social_feed_open()}
-        </Button>
-      </footer>
+      <button
+        type="button"
+        className={cls.open}
+        disabled={!verses.length}
+        aria-label={m.social_feed_open_by({ handle })}
+        onClick={() => {
+          const first = verses.at(0);
+          if (!first) return;
+          const { bookId, chapter } = parseVerseId(first);
+          addReadingTab({
+            translation: translationId,
+            book: bookId,
+            chapter,
+            verses: verses.join(','),
+            annotation: annotation.id,
+          });
+        }}
+      />
     </article>
   );
 }

@@ -6,6 +6,7 @@ import { getContext } from './integrations/tanstack-query/root-provider';
 import { logger } from './logger';
 import { initializeTranslations } from './queries/translations';
 import { routeTree } from './routeTree.gen';
+import { getScrollRestorationKey } from './scrollRestoration';
 
 export function getRouter() {
   const context = getContext();
@@ -16,6 +17,7 @@ export function getRouter() {
     context,
     scrollRestoration: ({ location }) =>
       !/^\/[^/]+\/[^/]+\/[1-9]\d*$/.test(location.pathname),
+    getScrollRestorationKey,
     scrollToTopSelectors: [
       // '[data-reader-scroll-area] [data-scroll-direction="vertical"]',
       '#page--main-content',
