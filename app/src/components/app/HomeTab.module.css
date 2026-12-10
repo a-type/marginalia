@@ -1,0 +1,14 @@
+.toggle {
+  display: none;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 1200px) {
+  .link[data-sidebar-toggle='true'] {
+    display: none;
+  }
+
+  .toggle {
+    display: inline-flex;
+  }
+}

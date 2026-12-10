@@ -1,5 +1,7 @@
 .root {
   --annotation-gutter-width: --fn-literal(200px);
+  --app-panel-width: calc(65ch + var(--annotation-gutter-width));
+  --home-sidebar-width: --fn-literal(22rem);
 
   height: 100dvh;
   display: grid;
@@ -12,13 +14,22 @@
   @media (min-width: 900px) {
     padding: var(--m-sp-lg);
   }
+
+  @media (min-width: 1200px) {
+    &[data-home-sidebar='true'] {
+      --app-panel-width: calc(
+        65ch + var(--annotation-gutter-width) + var(--home-sidebar-width) +
+          var(--m-sp-lg)
+      );
+    }
+  }
 }
 
 .header {
   display: flex;
   align-items: center;
   gap: var(--m-sp-md);
-  width: min(100%, calc(65ch + var(--annotation-gutter-width)));
+  width: min(100%, var(--app-panel-width));
   min-width: 0;
   margin-inline: auto;
 }
@@ -30,10 +41,24 @@
 
 .panel {
   display: flex;
-  width: min(100%, calc(65ch + var(--annotation-gutter-width)));
+  width: min(100%, var(--app-panel-width));
+  gap: var(--m-sp-lg);
   min-width: 0;
   min-height: 0;
   margin-inline: auto;
+}
+
+.sidebar {
+  display: none;
+
+  @media (min-width: 1200px) {
+    &:not([hidden]) {
+      display: flex;
+      flex: 0 0 var(--home-sidebar-width);
+      min-width: 0;
+      min-height: 0;
+    }
+  }
 }
 
 .main {

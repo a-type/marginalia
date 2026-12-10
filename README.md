@@ -91,6 +91,12 @@ Rebuild the production app image as well after changing lexicon schemas.
 
 The app supports multiple reading tabs, each with different locations or translations.
 
+At viewport widths of 1200px and above, Home appears in a sidebar beside other
+tab views. The Home button toggles that sidebar and remembers the preference on
+the device. Below that breakpoint, the Home button navigates to the home page.
+The `/` route retains its normal restore behavior and displays Home alone in the
+main content area when the home page is shown.
+
 The active translation preference changes only through the reader's translation
 switcher or the initial first-time setup. Opening or revisiting a tab in another
 translation, including a lectionary link or an annotation's source translation,

@@ -15,6 +15,7 @@ import {
 import { readStoredTranslationId } from '../../lib/bible/source';
 import { useTranslationManifest } from '../bible/useTranslationManifest';
 import cls from './AppNavigation.module.css';
+import { HomeTab } from './HomeTab';
 import { NavTab } from './NavTab';
 import { useReadingTabRouteState } from './useReadingTabRouteState';
 
@@ -40,15 +41,7 @@ export function AppNavigation() {
         className={cls.navigation}
         aria-label={m.app_navigation_label()}
       >
-        <NavTab
-          tooltip={m.app_tab_home()}
-          location="/"
-          locationState={{ skipHomeRestore: true }}
-          active={pathname === '/'}
-          aria-label={m.app_tab_home()}
-        >
-          <Icon name="home" />
-        </NavTab>
+        <HomeTab />
         <NavTab
           tooltip={m.app_tab_search()}
           location="/search"

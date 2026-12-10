@@ -1,16 +1,10 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { InstallHint } from '#/components/app/InstallHint';
-import { FollowingAnnotations } from '#/components/social/FollowingAnnotations';
+import { HomeContent } from '#/components/home/HomeContent';
 import { readStoredTranslationId } from '#/lib/bible/source';
-import { m } from '#/paraglide/messages';
 import { followingAnnotationsQueryOptions } from '#/queries/social';
 import { currentUserDidQueryOptions } from '#/queries/user';
-import { Divider, ScrollArea } from '@a-type/ui';
-import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '../components/app/AppShell';
-import { Introduction } from '../components/home/Introduction';
-import { Lectionary } from '../components/home/Lectionary';
 import {
   getMostRecentlyVisitedReadingTab,
   getReadingTabDestination,
@@ -66,38 +60,9 @@ export const Route = createFileRoute('/')({
 });
 
 function HomePage() {
-  const visitedBefore = getVisitedBefore();
   return (
     <AppShell>
-      <InstallHint content={m.install_hint()} />
-      <ScrollArea.Root>
-        <ScrollArea.Viewport data-scroll-restoration-id="home">
-          <ScrollArea.Content>
-            {!visitedBefore ? <Introduction /> : <LoggedInContent />}
-          </ScrollArea.Content>
-          <ScrollArea.ViewportFades />
-        </ScrollArea.Viewport>
-        <ScrollArea.Scrollbar />
-        <ScrollArea.Scrollbar orientation="horizontal" />
-        <ScrollArea.Corner />
-      </ScrollArea.Root>
+      <HomeContent />
     </AppShell>
-  );
-}
-
-function LoggedInContent() {
-  const userDidQuery = useQuery(currentUserDidQueryOptions);
-  const translationId = Route.useLoaderData();
-  return (
-    <>
-      <Lectionary readingTypes={['daily', 'red_letter']} />
-      <Divider />
-      {userDidQuery.data && (
-        <FollowingAnnotations
-          accountDid={userDidQuery.data}
-          translationId={translationId}
-        />
-      )}
-    </>
   );
 }
