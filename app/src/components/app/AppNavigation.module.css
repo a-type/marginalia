@@ -1,20 +1,22 @@
+.root {
+  max-height: --fn-literal(78px);
+  flex: 1 1 auto;
+}
+
 .navigation {
-  flex: 0 1 auto;
+  display: flex;
+  flex-direction: row;
   min-width: 0;
-}
-
-.tabs {
-  min-width: 0;
-}
-
-.tabList {
+  flex-wrap: wrap;
   gap: var(--m-sp-sm);
+  min-width: 0;
+  padding-block-end: var(--m-sp-sm);
 }
 
 .addTab {
-  position: sticky;
-  right: 0;
-  bottom: 0;
   flex-shrink: 0;
-  box-shadow: 0 0 var(--m-sp-md) var(--m-sp-xs) var(--m-gray-wash);
+}
+
+.tab {
+  width: --fn-literal(80px);
 }

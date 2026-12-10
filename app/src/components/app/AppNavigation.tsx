@@ -1,10 +1,4 @@
-import {
-  Button,
-  HorizontalList,
-  Icon,
-  Tooltip,
-  useLocalStorage,
-} from '@a-type/ui';
+import { Button, Icon, ScrollArea, Tooltip } from '@a-type/ui';
 import { useLocation } from '@tanstack/react-router';
 import {
   useAddReadingTab,
@@ -25,10 +19,6 @@ import { NavTab } from './NavTab';
 import { useReadingTabRouteState } from './useReadingTabRouteState';
 
 export function AppNavigation() {
-  const [isExpanded, setIsExpanded] = useLocalStorage(
-    'margins:nav-expanded',
-    false,
-  );
   const pathname = useLocation({ select: (location) => location.pathname });
   const activeReadingTabId = useReadingTabRouteState();
   const { data: selectedTranslation } = useTranslationManifest(
@@ -44,12 +34,11 @@ export function AppNavigation() {
   const addReadingTab = useAddReadingTab();
 
   return (
-    <nav className={cls.navigation} aria-label={m.app_navigation_label()}>
-      <HorizontalList
-        open={isExpanded}
-        onOpenChange={setIsExpanded}
-        className={cls.tabs}
-        contentClassName={cls.tabList}
+    <ScrollArea className={cls.root}>
+      <ScrollArea.Content
+        render={<nav />}
+        className={cls.navigation}
+        aria-label={m.app_navigation_label()}
       >
         <NavTab
           tooltip={m.app_tab_home()}
@@ -110,7 +99,7 @@ export function AppNavigation() {
             <Icon name="plus" />
           </Button>
         </Tooltip>
-      </HorizontalList>
-    </nav>
+      </ScrollArea.Content>
+    </ScrollArea>
   );
 }
