@@ -2,7 +2,7 @@ import { clsx } from '@a-type/ui';
 import { useDbClient } from '@tanstack/react-db';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 import type { VerseId } from '../../lib/bible/verse';
 import {
@@ -89,10 +89,11 @@ export function AnnotationPane({
   );
   const firstOpenAnnotationVerse = openAnnotationVerses.at(0);
 
+  const openVerse = useEffectEvent(onOpenVerse);
   useEffect(() => {
     if (!firstOpenAnnotationVerse) return;
-    onOpenVerse(firstOpenAnnotationVerse);
-  }, [firstOpenAnnotationVerse, openAnnotation?.id, onOpenVerse]);
+    openVerse(firstOpenAnnotationVerse);
+  }, [firstOpenAnnotationVerse, openAnnotation?.id]);
 
   return (
     <aside
