@@ -119,7 +119,7 @@ function useBibleSearchState(
           book: verse.bookId,
           chapter: String(verse.chapter),
         },
-        search: { verses: id },
+        search: { pericope: id },
         hash: `verse-${id}`,
         hashScrollIntoView: { block: 'start', behavior: 'instant' },
       });

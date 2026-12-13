@@ -371,7 +371,7 @@ describe('selection navigation', () => {
     }
   });
 
-  it('opens a search result with its full verse ID', async () => {
+  it('opens a search result as a pericope without selecting it', async () => {
     const view = await renderNavigation(
       '/',
       createElement(BibleSearch, {
@@ -389,7 +389,9 @@ describe('selection navigation', () => {
       await expect
         .poll(() => view.router.state.location.pathname)
         .toBe('/eng_test/JHN/3');
-      expect(view.router.state.location.search.verses).toBe('JHN/3:2');
+      expect(view.router.state.location.search.pericope).toBe('JHN/3:2');
+      expect(view.router.state.location.search.verses).toBeUndefined();
+      expect(view.router.state.location.hash).toBe('verse-JHN/3:2');
     } finally {
       view.cleanup();
     }

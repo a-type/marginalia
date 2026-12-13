@@ -28,7 +28,11 @@ vi.mock('../../lib/bible/source', async (importOriginal) => ({
 }));
 afterEach(() => vi.clearAllMocks());
 
-async function createReferenceRouter(target: string, label: string) {
+async function createReferenceRouter(
+  target: string,
+  label: string,
+  initialUrl = '/msb/GEN/1',
+) {
   const rootRoute = createRootRoute();
   const readerRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -51,7 +55,7 @@ async function createReferenceRouter(target: string, label: string) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([readerRoute]),
-    history: createMemoryHistory({ initialEntries: ['/msb/GEN/1'] }),
+    history: createMemoryHistory({ initialEntries: [initialUrl] }),
     scrollRestoration: true,
     scrollToTopSelectors: [
       '[data-reader-scroll-area] [data-scroll-direction="vertical"]',
@@ -99,19 +103,20 @@ describe('USFM reference links', () => {
       expect(href).toBeDefined();
       const url = new URL(href!, 'https://margins.test');
       expect(url.pathname).toBe(`/msb/${book}/${chapter}`);
-      expect(url.searchParams.get('verses')).toBe(verses);
+      expect(url.searchParams.get('pericope')).toBe(verses);
+      expect(url.searchParams.has('verses')).toBe(false);
       expect(url.hash).toBe(`#verse-${book}/${chapter}:1`);
       expect(html).toContain(label);
       expect(html).toContain('<a ');
     },
   );
 
-  it('selects the whole chapter for chapter-only references', async () => {
+  it('uses the whole chapter as a pericope for chapter-only references', async () => {
     const html = await renderReference('JHN 1', 'John 1');
     const href = /href="([^"]+)"/.exec(html)?.[1];
     const url = new URL(href!, 'https://margins.test');
     expect(url.pathname).toBe('/msb/JHN/1');
-    expect(url.searchParams.get('verses')).toBe('JHN/1:1-JHN/1:51');
+    expect(url.searchParams.get('pericope')).toBe('JHN/1:1-JHN/1:51');
   });
 
   it('resolves a whole chapter from the translation after loading', async () => {
@@ -147,7 +152,7 @@ describe('USFM reference links', () => {
         .element(page.getByRole('link', { name: 'John 1' }))
         .toBeVisible();
       const url = new URL(container.querySelector('a')!.href);
-      expect(url.searchParams.get('verses')).toBe('JHN/1:2-JHN/1:7');
+      expect(url.searchParams.get('pericope')).toBe('JHN/1:2-JHN/1:7');
     } finally {
       root.unmount();
       container.remove();
@@ -184,7 +189,9 @@ describe('USFM reference links', () => {
         .element(page.getByRole('link', { name: 'John 1' }))
         .toBeVisible();
       expect(
-        new URL(container.querySelector('a')!.href).searchParams.get('verses'),
+        new URL(container.querySelector('a')!.href).searchParams.get(
+          'pericope',
+        ),
       ).toBe('JHN/1:1-JHN/1:3');
     } finally {
       root.unmount();
@@ -199,8 +206,12 @@ describe('USFM reference links', () => {
     expect(html).not.toContain('<a ');
   });
 
-  it('navigates to the referenced verse when clicked', async () => {
-    const router = await createReferenceRouter('JHN 1:3-5', 'John 1:3-5');
+  it('opens the referenced passage as a pericope instead of a selection', async () => {
+    const router = await createReferenceRouter(
+      'JHN 1:3-5',
+      'John 1:3-5',
+      '/msb/GEN/1?verses=GEN%2F1%3A1&pericope=GEN%2F1%3A2',
+    );
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -216,7 +227,7 @@ describe('USFM reference links', () => {
         .poll(() => router.state.location.pathname)
         .toBe('/msb/JHN/1');
       expect(router.state.location.search).toEqual({
-        verses: 'JHN/1:3-JHN/1:5',
+        pericope: 'JHN/1:3-JHN/1:5',
       });
     } finally {
       root.unmount();

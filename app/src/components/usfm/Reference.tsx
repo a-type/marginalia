@@ -70,7 +70,7 @@ function ReferenceLink({
             book: target.bookId,
             chapter: String(target.chapter),
           }}
-          search={{ verses }}
+          search={{ pericope: verses }}
           hash={
             target.verse
               ? `verse-${formatVerseId(target.bookId, target.chapter, target.verse)}`
