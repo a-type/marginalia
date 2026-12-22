@@ -11,6 +11,7 @@ import {
 } from '../../queries/social';
 import { translationBookVersesQueryOptions } from '../../queries/translations';
 import { useAddReadingTab } from '../app/readingTabs';
+import { retryQuery } from '../showActionError';
 import cls from './FollowingAnnotations.module.css';
 
 type FeedAnnotation = Awaited<
@@ -46,7 +47,7 @@ export function FollowingAnnotations({
           <FeedItemSkeleton />
         </Box>
       )}
-      {showError && (
+      {showError && !feed.data && (
         <Box p>
           <p role="alert">{m.social_feed_error()}</p>
         </Box>
@@ -68,10 +69,12 @@ export function FollowingAnnotations({
       {(feed.hasNextPage || showError) && (
         <Button
           loading={feed.isFetching}
-          onClick={() => {
-            if (feed.data) void feed.fetchNextPage();
-            else void feed.refetch();
-          }}
+          onClick={() =>
+            retryQuery(
+              feed.data ? feed.fetchNextPage : feed.refetch,
+              m.social_feed_error(),
+            )
+          }
         >
           {showError ? m.social_feed_retry() : m.social_feed_load_more()}
         </Button>

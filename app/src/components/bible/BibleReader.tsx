@@ -1,4 +1,5 @@
 import { Box, Button, ScrollArea, useSize } from '@a-type/ui';
+import { retryQuery } from '../showActionError';
 import { useDbClient } from '@tanstack/react-db';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useLocation, useRouter } from '@tanstack/react-router';
@@ -372,7 +373,14 @@ function BibleReaderContent({
                     chapterSource.data === undefined ? (
                       <div className={cls.chapterStatus} role="alert">
                         <p>{m.bible_load_error()}</p>
-                        <Button onClick={() => void chapterSource.refetch()}>
+                        <Button
+                          onClick={() =>
+                            retryQuery(
+                              chapterSource.refetch,
+                              m.bible_load_error(),
+                            )
+                          }
+                        >
                           {m.translation_retry()}
                         </Button>
                       </div>

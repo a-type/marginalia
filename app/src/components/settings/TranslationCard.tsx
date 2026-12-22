@@ -8,6 +8,7 @@ import {
 } from '../../lib/bible/translation-jobs';
 import type { StoredTranslation } from '../../lib/bible/translations';
 import { TranslationAttribution } from '../bible/TranslationAttribution';
+import { showActionError } from '../showActionError';
 import cls from './TranslationCard.module.css';
 import {
   requestPersistence,
@@ -28,6 +29,7 @@ export function TranslationCard({
   onDelete: () => void;
 }) {
   const job = useMutation({
+    onError: showActionError,
     networkMode: 'always',
     mutationFn: async () => {
       requestPersistence();
@@ -35,6 +37,7 @@ export function TranslationCard({
     },
   });
   const cancel = useMutation({
+    onError: showActionError,
     networkMode: 'always',
     mutationFn: () => stopTranslation(translation.id),
   });
@@ -69,11 +72,6 @@ export function TranslationCard({
           {record && (
             <Chip>
               {m.translation_books({ count: record.manifest.books.length })}
-            </Chip>
-          )}
-          {(record?.error || job.error || cancel.error) && (
-            <Chip role="alert" className="@mode-attention" emphasis="primary">
-              {record?.error || job.error?.message || cancel.error?.message}
             </Chip>
           )}
         </Card.Content>

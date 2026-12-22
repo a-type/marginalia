@@ -1,5 +1,5 @@
 import { m } from '#/paraglide/messages';
-import { Button, Dialog } from '@a-type/ui';
+import { Button, Dialog, toast } from '@a-type/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSnapshot } from 'valtio';
 
@@ -17,6 +17,7 @@ export function SessionRecovery() {
     onSuccess: () => queryClient.invalidateQueries(),
     onError: (error) => {
       logger.warn('HappyView re-authentication failed', error);
+      toast.error(m.session_recovery_error());
     },
   });
 
@@ -32,9 +33,6 @@ export function SessionRecovery() {
         <Dialog.Description>
           {m.session_expired_description()}
         </Dialog.Description>
-        {recovery.isError ? (
-          <p role="alert">{m.session_recovery_error()}</p>
-        ) : null}
         <Dialog.Actions>
           <Dialog.Close>{m.session_recovery_later()}</Dialog.Close>
           <Button

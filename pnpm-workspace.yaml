@@ -9,6 +9,7 @@ catalog:
   '@arbor-css/postcss': '^0.0.149'
   '@atproto/common-web': '^0.5.15'
   '@atproto/lex': '^0.4.4'
+  '@atproto/lex-cbor': '^0.1.7'
   '@atproto/syntax': '^0.7.7'
   '@happyview/lex-agent': '^1.2.0'
   '@happyview/oauth-client-browser': '^1.4.4'

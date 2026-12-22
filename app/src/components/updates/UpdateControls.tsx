@@ -1,5 +1,5 @@
 import { m } from '#/paraglide/messages';
-import { Box, Button, Text } from '@a-type/ui';
+import { Box, Button, Text, toast } from '@a-type/ui';
 import { useMutation } from '@tanstack/react-query';
 import { checkForUpdate, updateApp, useIsUpdateAvailable } from './updateState';
 
@@ -10,6 +10,7 @@ export function UpdateControls() {
     networkMode: 'always',
     onError: (error) => {
       console.error('Service worker update check failed', error);
+      toast.error(m.updates_check_error());
     },
   });
   const install = useMutation({
@@ -17,6 +18,7 @@ export function UpdateControls() {
     networkMode: 'always',
     onError: (error) => {
       console.error('Service worker update failed', error);
+      toast.error(m.updates_install_error());
     },
   });
 
@@ -41,15 +43,8 @@ export function UpdateControls() {
         )}
       </Box>
       <div role="status">
-        {check.isError || install.isError ? (
-          <Text color="attention">
-            {install.isError
-              ? m.updates_install_error()
-              : m.updates_check_error()}
-          </Text>
-        ) : (
-          check.isSuccess &&
-          !updateAvailable && <Text>{m.updates_checked()}</Text>
+        {check.isSuccess && !updateAvailable && (
+          <Text>{m.updates_checked()}</Text>
         )}
       </div>
     </Box>

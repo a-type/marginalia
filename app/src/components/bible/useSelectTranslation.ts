@@ -1,3 +1,5 @@
+import { m } from '#/paraglide/messages';
+import { toast } from '@a-type/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { extractVerses } from '../../lib/bible/search';
@@ -35,6 +37,9 @@ export function useSelectTranslation({
     select: (params) => params.translation,
   });
   return useMutation({
+    onError: (error) => {
+      toast.error(`${m.translation_unavailable()} ${error.message}`);
+    },
     networkMode: 'always',
     mutationFn: async (translation: string) => {
       const next = await fetchTranslationManifest(translation);

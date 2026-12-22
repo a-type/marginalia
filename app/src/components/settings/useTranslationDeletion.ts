@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { defaultTranslationId } from '../../lib/bible/manifests';
 import { removeTranslation } from '../../lib/bible/translation-jobs';
 import { listTranslations } from '../../lib/bible/translations';
+import { showActionError } from '../showActionError';
 
 export function useTranslationDeletion() {
   const [deleting, setDeleting] = useState<{ id: string; title: string }>();
@@ -33,11 +34,11 @@ export function useTranslationDeletion() {
       }
     },
     onSuccess: () => setDeleting(undefined),
+    onError: showActionError,
   });
   return {
     deleting,
     setDeleting,
-    error: mutation.error?.message,
     pending: mutation.isPending,
     close: () => setDeleting(undefined),
     confirm: () => {

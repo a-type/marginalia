@@ -179,6 +179,9 @@ catalogs:
     '@atproto/lex':
       specifier: ^0.4.4
       version: 0.4.4
+    '@atproto/lex-cbor':
+      specifier: ^0.1.7
+      version: 0.1.7
     '@atproto/syntax':
       specifier: ^0.7.7
       version: 0.7.7
@@ -519,6 +522,9 @@ importers:
 
   indexer:
     dependencies:
+      '@atproto/lex-cbor':
+        specifier: 'catalog:'
+        version: 0.1.7
       '@atproto/syntax':
         specifier: 'catalog:'
         version: 0.7.7

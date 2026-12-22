@@ -12,6 +12,7 @@ import { isTranslationId } from '../../lib/bible/source';
 import { AppShell } from '../app/AppShell';
 import { useCloseReadingTab } from '../app/readingTabs';
 import { SettingsDialog } from '../settings/SettingsDialog';
+import { showActionError } from '../showActionError';
 import cls from './BibleRecovery.module.css';
 import { TranslationAlternatives } from './TranslationAlternatives';
 
@@ -36,7 +37,9 @@ export function BibleRecovery() {
               {m.bible_recovery_close()}
             </Button>
           )}
-          <Button onClick={() => void router.invalidate()}>
+          <Button
+            onClick={() => void router.invalidate().catch(showActionError)}
+          >
             <Icon name="refresh" />
             {m.translation_retry()}
           </Button>

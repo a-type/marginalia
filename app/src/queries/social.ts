@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 import { listFollowingAnnotationsPage } from '../lib/annotations/functions';
+import { getAnnotationLike } from '../lib/annotations/likes';
 import {
   getCurrentBlueskyProfile,
   getCurrentProfile,
@@ -11,6 +12,12 @@ import {
   searchBlueskyActors,
   type SearchBlueskyActorsInput,
 } from '../lib/social/functions';
+
+export const annotationLikeQueryOptions = (accountDid: string, uri: string) =>
+  queryOptions({
+    queryKey: ['social', 'annotation-like', accountDid, uri],
+    queryFn: () => getAnnotationLike(accountDid, uri),
+  });
 
 export const profileSetupQueryOptions = () =>
   queryOptions({

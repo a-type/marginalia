@@ -1,3 +1,4 @@
+import { cidForLex } from '@atproto/lex-cbor';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname } from 'node:path';
@@ -47,11 +48,22 @@ export function createIndexerServer(store: IndexStore) {
           send(200, { ok: true });
           break;
         case '/annotations/chapter':
-          send(200, store.listChapter(input));
+        case '/annotations/following': {
+          const page =
+            request.url === '/annotations/chapter'
+              ? store.listChapter(input)
+              : store.listFollowing(input);
+          // The index stores the record body, not its repository envelope.
+          const records = await Promise.all(
+            page.records.map(async ({ uri, ...record }) => ({
+              ...record,
+              uri,
+              cid: (await cidForLex(record)).toString(),
+            })),
+          );
+          send(200, { ...page, records });
           break;
-        case '/annotations/following':
-          send(200, store.listFollowing(input));
-          break;
+        }
         case '/rebuild/start':
           send(200, { id: store.startRebuild() });
           break;

@@ -5,6 +5,7 @@ import { m } from '#/paraglide/messages';
 import z from 'zod';
 import { createAnnotation } from '../../lib/annotations/create';
 import type { VerseId } from '../../lib/bible/verse';
+import { showActionError } from '../showActionError';
 import { readerRoute } from './AnnotationPane';
 import cls from './AnnotationEditor.module.css';
 
@@ -50,7 +51,7 @@ export function AnnotationEditor({
   return (
     <FormikForm
       className={cls.form}
-      onSubmit={submit}
+      onSubmit={(values) => submit(values).catch(showActionError)}
       initialValues={{ comment: '' }}
       validate={(values) => {
         const result = schema.safeParse(values);
@@ -67,7 +68,6 @@ export function AnnotationEditor({
         placeholder={m.annotation_comment_placeholder()}
         className={cls.commentField}
       />
-      <FormikForm.Error />
       <Box full="width" items="center" justify="between" gap="sm">
         <Button
           type="button"

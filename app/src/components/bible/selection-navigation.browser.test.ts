@@ -1,3 +1,5 @@
+import { Provider } from '@a-type/ui';
+import { Client } from '@atproto/lex';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -17,6 +19,7 @@ import {
 } from '../../lib/bible/reading-tabs';
 import { normalizeVerseSelection } from '../../lib/bible/selection';
 import type { AnnotationRecord } from '../../lib/annotations/collections';
+import type * as AtprotoClient from '../../lib/atproto/client';
 import type * as BibleSource from '../../lib/bible/source';
 import type * as TranslationQueries from '../../queries/translations';
 import { AnnotationView } from '../annotations/AnnotationView';
@@ -25,9 +28,14 @@ import { BibleSearch } from '../search/BibleSearch';
 import { useSelectTranslation } from './useSelectTranslation';
 import { ReaderTranslationSelect } from './ReaderTranslationSelect';
 
-const { fetchManifest, fetchSource } = vi.hoisted(() => ({
+const { fetchManifest, fetchSource, authenticatedClient } = vi.hoisted(() => ({
   fetchManifest: vi.fn(),
   fetchSource: vi.fn(),
+  authenticatedClient: vi.fn(),
+}));
+vi.mock('../../lib/atproto/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof AtprotoClient>()),
+  getAuthenticatedHappyViewClient: authenticatedClient,
 }));
 vi.mock('../../lib/bible/source', async (importOriginal) => ({
   ...(await importOriginal<typeof BibleSource>()),
@@ -125,6 +133,10 @@ async function renderNavigation(
       createElement(
         QueryClientProvider,
         { client },
+        createElement(Provider, {
+          disableParticles: true,
+          manifestPath: false,
+        }),
         createElement(RouterProvider, { router }),
       ),
     ),
@@ -233,7 +245,9 @@ describe('selection navigation', () => {
         await page.getByRole('combobox', { name: 'Translation' }).click();
         await page.getByRole('option', { name: 'Other translation' }).click();
         if (fails) {
-          await expect.element(page.getByRole('alert')).toBeVisible();
+          await expect
+            .element(page.getByText(/This translation is unavailable offline/))
+            .toBeVisible();
           expect(localStorage.getItem('margins:translation')).toBe('eng_asv');
         } else {
           await expect
@@ -252,6 +266,117 @@ describe('selection navigation', () => {
       }
     },
   );
+
+  it('only lets a signed-in non-author like and unlike the viewed annotation', async () => {
+    const did = 'did:plc:reader';
+    const authorDid = 'did:plc:friend';
+    const uri = `at://${authorDid}/com.marginsbible.annotation/note`;
+    const cid = 'bafyreibfvy6jdg7tr3moh5ke3zq456nqt2p7bmisvhyjy55a2kuqsskcwq';
+    const fetchHandler = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ error: 'RecordNotFound' }, { status: 400 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ uri: `at://${did}/com.marginsbible.like/key`, cid }),
+      );
+    authenticatedClient.mockResolvedValue({
+      session: { did },
+      client: new Client({ did, fetchHandler }),
+    });
+    const open = (accountDid: string | null) =>
+      renderNavigation(
+        '/eng_test/JHN/3',
+        null,
+        undefined,
+        createElement(AnnotationView, {
+          accountDid,
+          annotation: {
+            id: uri,
+            rkey: 'note',
+            uri,
+            cid,
+            authorDid,
+            bookId: 'JHN',
+            chapter: 3,
+            chapterKeys: ['JHN/3'],
+            verses: ['JHN/3:2'],
+            comment: 'A shared note',
+            createdAt: '2026-10-01T00:00:00.000Z',
+            status: 'synced',
+            syncError: null,
+          },
+          onAdd: () => {},
+          onClose: () => {},
+        }),
+      );
+    for (const accountDid of [null, authorDid, did]) {
+      let view = await open(accountDid);
+      try {
+        await expect.element(page.getByText('A shared note')).toBeVisible();
+        const button = page.getByRole('button', { name: 'Like' });
+        if (accountDid !== did) {
+          await expect.element(button).not.toBeInTheDocument();
+          expect(fetchHandler).not.toHaveBeenCalled();
+          continue;
+        }
+        await button.click();
+        await expect.element(button).toHaveAttribute('aria-pressed', 'true');
+        const lookup = new URL(fetchHandler.mock.calls[0][0], location.origin);
+        expect(lookup.pathname).toBe('/xrpc/com.atproto.repo.getRecord');
+        const target = {
+          repo: did,
+          collection: 'com.marginsbible.like',
+          rkey: lookup.searchParams.get('rkey'),
+        };
+        expect(fetchHandler.mock.calls[1][0]).toBe(
+          '/xrpc/com.atproto.repo.putRecord',
+        );
+        const write = JSON.parse(fetchHandler.mock.calls[1][1].body);
+        expect(write).toMatchObject({
+          ...target,
+          record: {
+            $type: target.collection,
+            subject: { uri, cid },
+            createdAt: expect.any(String),
+          },
+        });
+        view.cleanup();
+        fetchHandler
+          .mockResolvedValueOnce(
+            Response.json({
+              uri: `at://${did}/${target.collection}/${target.rkey}`,
+              cid,
+              value: write.record,
+            }),
+          )
+          .mockResolvedValueOnce(Response.json({}));
+        view = await open(accountDid);
+        await expect.element(button).toHaveAttribute('aria-pressed', 'true');
+        await button.click();
+        await expect.element(button).toHaveAttribute('aria-pressed', 'false');
+        expect(fetchHandler.mock.calls[3][0]).toBe(
+          '/xrpc/com.atproto.repo.deleteRecord',
+        );
+        expect(JSON.parse(fetchHandler.mock.calls[3][1].body)).toMatchObject(
+          target,
+        );
+        fetchHandler.mockResolvedValueOnce(
+          Response.json({ error: 'Forbidden' }, { status: 403 }),
+        );
+        await button.click();
+        await expect
+          .element(page.getByText(/load or save your like/))
+          .toBeVisible();
+        await expect
+          .element(page.getByRole('note'))
+          .not.toHaveTextContent('save your like');
+        await expect.element(button).toHaveAttribute('aria-pressed', 'false');
+      } finally {
+        view.cleanup();
+      }
+    }
+  });
 
   it.each([undefined, 'ENG_TEST', 'bad code', 'eng_missing'])(
     'does not show a source translation note for %s',
@@ -278,6 +403,7 @@ describe('selection navigation', () => {
         null,
         undefined,
         createElement(AnnotationView, {
+          accountDid: null,
           annotation,
           onAdd: () => {},
           onClose: () => {},
@@ -339,6 +465,7 @@ describe('selection navigation', () => {
       null,
       tab.id,
       createElement(AnnotationView, {
+        accountDid: null,
         annotation,
         onAdd: () => {},
         onClose: () => {},

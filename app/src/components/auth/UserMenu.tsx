@@ -7,6 +7,7 @@ import { happyViewAuthState } from '../../lib/atproto/client';
 import { logout } from '../../lib/auth/functions';
 import { currentUserDidQueryOptions } from '../../queries/user';
 import { SettingsDialog } from '../settings/SettingsDialog';
+import { showActionError } from '../showActionError';
 import { UpdatePrompt } from '../updates/UpdatePrompt';
 import { useIsUpdateAvailable } from '../updates/updateState';
 import { LoginDialog } from './LoginDialog';
@@ -68,7 +69,7 @@ export function UserMenu({ className }: UserMenuProps) {
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 className="@mode-attention"
-                onClick={() => void logout()}
+                onClick={() => void logout().catch(showActionError)}
               >
                 {m.equal_zany_marlin_feel()}
               </DropdownMenu.Item>

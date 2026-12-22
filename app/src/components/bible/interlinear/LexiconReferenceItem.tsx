@@ -7,6 +7,7 @@ import type { LexiconReference } from '../../../lib/bible/lexicon-definition';
 import { referenceVerseSelection } from '../../../lib/bible/location';
 import { resolveVerseSelection } from '../../../lib/bible/selection';
 import { AppError } from '../../../lib/error';
+import { retryQuery } from '../../showActionError';
 import { translationBookVersesQueryOptions } from '../../../queries/translations';
 import cls from './LexiconReferenceItem.module.css';
 
@@ -56,7 +57,11 @@ function PassagePreview({ reference }: { reference: LexiconReference }) {
     return (
       <div role="alert">
         <p>{m.lexicon_passage_error()}</p>
-        <Button size="small" emphasis="light" onClick={() => query.refetch()}>
+        <Button
+          size="small"
+          emphasis="light"
+          onClick={() => retryQuery(query.refetch, m.lexicon_passage_error())}
+        >
           {m.interlinear_retry()}
         </Button>
       </div>

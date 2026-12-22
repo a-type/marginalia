@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { InterlinearSelectionGroup } from '../../../lib/bible/interlinear';
 import { interlinearChapterQueryOptions } from '../../../queries/interlinear';
 import { InterlinearVerse } from './InterlinearVerse';
+import { retryQuery } from '../../showActionError';
 import cls from './InterlinearContent.module.css';
 
 export function InterlinearChapterVerses({
@@ -24,7 +25,11 @@ export function InterlinearChapterVerses({
     return (
       <div role="alert" className={cls.chapterStatus}>
         <p>{m.interlinear_error()}</p>
-        <Button size="small" emphasis="light" onClick={() => query.refetch()}>
+        <Button
+          size="small"
+          emphasis="light"
+          onClick={() => retryQuery(query.refetch, m.interlinear_error())}
+        >
           {m.interlinear_retry()}
         </Button>
       </div>

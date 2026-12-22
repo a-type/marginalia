@@ -22,7 +22,7 @@ if (
 }
 const clientScopes = [
   'atproto',
-  'repo?collection=com.marginsbible.annotation&collection=com.marginsbible.highlight&collection=com.marginsbible.profile&collection=com.marginsbible.follow&action=create&action=update&action=delete',
+  'repo?collection=com.marginsbible.annotation&collection=com.marginsbible.highlight&collection=com.marginsbible.profile&collection=com.marginsbible.follow&collection=com.marginsbible.like&action=create&action=update&action=delete',
   'rpc?lxm=com.marginsbible.annotation.listForChapter&lxm=com.marginsbible.annotation.listMine&lxm=com.marginsbible.annotation.listFollowing&lxm=com.marginsbible.highlight.listForChapter&lxm=com.marginsbible.profile.list&lxm=com.marginsbible.profile.getForDids&lxm=com.marginsbible.follow.list&lxm=app.bsky.actor.getProfile&aud=*',
 ].join(' ');
 
@@ -87,21 +87,18 @@ async function configureXrpcProxy() {
   }
 
   const nsids = [...config.nsids];
-  const putRecordNsid = 'com.atproto.repo.putRecord';
-  if (
-    config.mode === 'allowlist' &&
-    !nsids.some((pattern) => matchesNsidPattern(pattern, putRecordNsid))
-  ) {
-    nsids.push(putRecordNsid);
-  }
-  if (
-    config.mode === 'disabled' ||
-    (config.mode === 'blocklist' &&
-      nsids.some((pattern) => matchesNsidPattern(pattern, putRecordNsid)))
-  ) {
-    throw new Error(
-      `HappyView's XRPC proxy policy blocks ${putRecordNsid}, which Margins needs to write records`,
-    );
+  for (const nsid of [
+    'com.atproto.repo.putRecord',
+    'com.atproto.repo.getRecord',
+    'com.atproto.repo.deleteRecord',
+  ]) {
+    const listed = nsids.some((pattern) => matchesNsidPattern(pattern, nsid));
+    if (config.mode === 'allowlist' && !listed) nsids.push(nsid);
+    if (config.mode === 'disabled' || (config.mode === 'blocklist' && listed)) {
+      throw new Error(
+        `HappyView's XRPC proxy policy blocks ${nsid}, which Margins needs for repository access`,
+      );
+    }
   }
 
   await requestJsonApi(path, 'PUT', {

@@ -15,6 +15,7 @@
   "dependencies": {
     "@marginsbible/bible": "workspace:*",
     "@marginsbible/atproto": "workspace:*",
+    "@atproto/lex-cbor": "catalog:",
     "@atproto/syntax": "catalog:",
     "zod": "catalog:"
   },

@@ -1,3 +1,4 @@
+import { Provider } from '@a-type/ui';
 import { DbClient, DbProvider } from '@tanstack/react-db';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
@@ -124,6 +125,10 @@ it('recovers queued writes in place without losing unfinished edits', async () =
         createElement(
           QueryClientProvider,
           { client: queryClient },
+          createElement(Provider, {
+            disableParticles: true,
+            manifestPath: false,
+          }),
           createElement(
             DbProvider,
             { client: dbClient },
@@ -161,8 +166,11 @@ it('recovers queued writes in place without losing unfinished edits', async () =
       page.getByRole('button', { name: 'Sign in again', exact: true }),
     );
     await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent("We couldn't sign you in again");
+      .element(page.getByText(/We couldn't sign you in again/))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('dialog'))
+      .not.toHaveTextContent("We couldn't sign you in again");
     expect(annotations.get(annotation.id)?.status).toBe('pending');
     expect(happyViewAuthState.expiredDid).toBe(did);
 

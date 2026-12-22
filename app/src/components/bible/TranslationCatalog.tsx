@@ -1,6 +1,7 @@
 import { m } from '#/paraglide/messages';
 import { Button, Icon, Input, Select } from '@a-type/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { retryQuery, showActionError } from '../showActionError';
 import { useDeferredValue, useId, useState } from 'react';
 import type { FetchBibleTranslation } from '../../lib/bible/fetch-bible';
 import { filterFetchBibleTranslations } from '../../lib/bible/fetch-bible';
@@ -103,9 +104,9 @@ export function TranslationCatalog({
           <p>{m.translation_catalog_error()}</p>
           <Button
             size="small"
-            onClick={() => {
-              void catalog.refetch();
-            }}
+            onClick={() =>
+              retryQuery(catalog.refetch, m.translation_catalog_error())
+            }
           >
             <Icon name="refresh" />
             {m.translation_retry()}
@@ -186,6 +187,7 @@ function CatalogDownload({ translationId }: { translationId: string }) {
     (translation) => translation.id === translationId,
   );
   const job = useMutation({
+    onError: showActionError,
     networkMode: 'always',
     mutationFn: async () => {
       const storage = (navigator as Partial<Navigator>).storage;
@@ -211,7 +213,6 @@ function CatalogDownload({ translationId }: { translationId: string }) {
               : m.translation_download()}
         </Button>
       )}
-      {job.error && <p role="alert">{job.error.message}</p>}
     </div>
   );
 }

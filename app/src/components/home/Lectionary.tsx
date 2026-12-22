@@ -9,6 +9,7 @@ import {
 } from '../../lib/lectionary';
 import { lectionaryReadingsQueryOptions } from '../../queries/lectionary';
 import { LectionaryDatePicker } from './LectionaryDatePicker';
+import { retryQuery } from '../showActionError';
 import { LectionaryReadings } from './LectionaryReadings';
 
 export function Lectionary({
@@ -70,9 +71,7 @@ export function Lectionary({
         <Box col gap role="alert">
           <P>{m.lectionary_error()}</P>
           <Button
-            onClick={() => {
-              void readings.refetch();
-            }}
+            onClick={() => retryQuery(readings.refetch, m.lectionary_error())}
           >
             {m.lectionary_retry()}
           </Button>

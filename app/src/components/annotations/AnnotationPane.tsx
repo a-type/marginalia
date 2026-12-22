@@ -12,6 +12,7 @@ import {
 import { deleteAnnotation } from '../../lib/annotations/functions';
 import { requestAnnotationSync } from '../../lib/annotations/sync';
 import { requestHighlightSync } from '../../lib/highlights/sync';
+import { showActionError } from '../showActionError';
 import { AnnotationEditor } from './AnnotationEditor';
 import cls from './AnnotationPane.module.css';
 import { annotationPaneActions } from './annotationPaneState';
@@ -76,6 +77,7 @@ export function AnnotationPane({
       await transaction.isPersisted.promise;
     },
     onSuccess: handleClose,
+    onError: showActionError,
   });
 
   const selectedVerseAnnotations = usePrimarySelectedVerseAnnotations();
@@ -118,6 +120,7 @@ export function AnnotationPane({
       ) : openAnnotation ? (
         <AnnotationView
           key={openAnnotation.id}
+          accountDid={accountDid}
           annotation={openAnnotation}
           onAdd={openEditor}
           onClose={handleClose}
@@ -131,11 +134,6 @@ export function AnnotationPane({
           deletePending={
             deleteMutation.isPending &&
             deleteMutation.variables.id === openAnnotation.id
-          }
-          deleteError={
-            deleteMutation.variables?.id === openAnnotation.id
-              ? deleteMutation.error?.message
-              : undefined
           }
           onPrevious={
             selectedVerseAnnotations.length > 1

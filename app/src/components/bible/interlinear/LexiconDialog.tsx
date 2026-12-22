@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { LexiconSense } from '../../../lib/bible/lexicon';
 import { lexiconEntryQueryOptions } from '../../../queries/lexicon';
+import { retryQuery } from '../../showActionError';
 import { LexiconDefinition } from './LexiconDefinition';
 import cls from './LexiconDialog.module.css';
 
@@ -60,7 +61,11 @@ function LexiconEntryView({ strongsId }: { strongsId: string }) {
     return (
       <div role="alert" className={cls.status}>
         <p>{m.lexicon_error()}</p>
-        <Button size="small" emphasis="light" onClick={() => query.refetch()}>
+        <Button
+          size="small"
+          emphasis="light"
+          onClick={() => retryQuery(query.refetch, m.lexicon_error())}
+        >
           {m.interlinear_retry()}
         </Button>
       </div>

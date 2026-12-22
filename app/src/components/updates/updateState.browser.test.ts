@@ -1,3 +1,4 @@
+import { Provider } from '@a-type/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -73,6 +74,7 @@ it('shows a manual install button only after an update is ready and surfaces che
     createElement(
       QueryClientProvider,
       { client },
+      createElement(Provider, { disableParticles: true, manifestPath: false }),
       createElement(UpdateControls),
     ),
   );
@@ -92,8 +94,9 @@ it('shows a manual install button only after an update is ready and surfaces che
     checkUpdate.mockRejectedValueOnce(new Error('Offline'));
     await check.click();
     await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Could not check for updates.');
+      .element(page.getByText(/Could not check for updates\./))
+      .toBeVisible();
+    expect(container.textContent).not.toContain('Could not check for updates.');
 
     registration.options?.onNeedRefresh?.();
     await expect.element(install).toBeVisible();

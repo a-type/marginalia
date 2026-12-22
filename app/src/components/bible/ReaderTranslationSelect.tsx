@@ -136,11 +136,6 @@ export function ReaderTranslationSelect({
           </Select.Group>
         </Select.Content>
       </Select>
-      {changeTranslation.error && (
-        <p className={cls.status} role="alert">
-          {m.translation_unavailable()} {changeTranslation.error.message}
-        </p>
-      )}
       <TranslationManagerDialog
         open={showTranslationManager}
         onOpenChange={setShowTranslationManager}

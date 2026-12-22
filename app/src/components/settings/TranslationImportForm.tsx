@@ -36,7 +36,6 @@ export function TranslationImportForm() {
             />
           </label>
           {preview.isPending && <p role="status">{m.translation_preview()}</p>}
-          {preview.error && <p role="alert">{preview.error.message}</p>}
           {draft && (
             <form
               className={cls.importForm}
@@ -87,7 +86,6 @@ export function TranslationImportForm() {
               </div>
             </form>
           )}
-          {importJob.error && <p role="alert">{importJob.error.message}</p>}
         </Dialog.Content>
       </Dialog>
     </>

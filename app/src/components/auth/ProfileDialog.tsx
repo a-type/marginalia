@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { m } from '#/paraglide/messages';
 import { followProfile, saveProfile } from '../../lib/social/functions';
+import { showActionError } from '../showActionError';
 import {
   currentProfileQueryOptions,
   followedProfilesQueryOptions,
@@ -41,6 +42,7 @@ export function ProfileDialog({ open, setOpen }: ProfileDialogProps) {
     enabled: open,
   });
   const follow = useMutation({
+    onError: showActionError,
     mutationFn: (subject: string) => followProfile({ data: { subject } }),
     onSuccess: async () => {
       await Promise.all([
@@ -73,16 +75,20 @@ export function ProfileDialog({ open, setOpen }: ProfileDialogProps) {
           <FormikForm<ProfileValues>
             initialValues={initialValues}
             onSubmit={async (values) => {
-              await saveProfile({ data: values });
-              await Promise.all([
-                queryClient.invalidateQueries({
-                  queryKey: currentProfileQueryOptions.queryKey,
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: profileSetupQueryOptions().queryKey,
-                }),
-              ]);
-              setOpen(false);
+              try {
+                await saveProfile({ data: values });
+                await Promise.all([
+                  queryClient.invalidateQueries({
+                    queryKey: currentProfileQueryOptions.queryKey,
+                  }),
+                  queryClient.invalidateQueries({
+                    queryKey: profileSetupQueryOptions().queryKey,
+                  }),
+                ]);
+                setOpen(false);
+              } catch (error) {
+                showActionError(error);
+              }
             }}
           >
             <TextField
@@ -111,7 +117,6 @@ export function ProfileDialog({ open, setOpen }: ProfileDialogProps) {
               autoSize={false}
               rows={4}
             />
-            <FormikForm.Error />
             <FormikForm.SubmitButton>
               {m.profile_save()}
             </FormikForm.SubmitButton>

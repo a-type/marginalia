@@ -42,7 +42,6 @@ function BibleSearchContent({ isActive }: { isActive: boolean }) {
     ready,
     results,
     download,
-    select,
     shown,
     onQueryChange,
     annotationError,
@@ -129,12 +128,8 @@ function BibleSearchContent({ isActive }: { isActive: boolean }) {
           </Button>
         </p>
       )}
-      {(download.error || select.error || translations.error) && (
-        <p role="alert">
-          {download.error?.message ||
-            select.error?.message ||
-            m.translation_storage_error()}
-        </p>
+      {translations.error && (
+        <p role="alert">{m.translation_storage_error()}</p>
       )}
       {annotationError && (
         <p role="alert">{m.bible_search_annotations_error()}</p>

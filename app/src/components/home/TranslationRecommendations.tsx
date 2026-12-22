@@ -17,6 +17,7 @@ import { storeTranslationId } from '../../lib/bible/source';
 import { downloadTranslation } from '../../lib/bible/translation-jobs';
 import { translationsQueryOptions } from '../../queries/translations';
 import { useAddReadingTab } from '../app/readingTabs';
+import { showActionError } from '../showActionError';
 import { TranslationManagerDialog } from '../settings/TranslationManagerDialog';
 
 export function TranslationRecommendations() {
@@ -28,6 +29,7 @@ export function TranslationRecommendations() {
   }>();
   const translations = useQuery(translationsQueryOptions);
   const download = useMutation({
+    onError: showActionError,
     networkMode: 'always',
     mutationFn: (translation: { id: string; title: string }) =>
       downloadTranslation(translation.id),
@@ -48,14 +50,13 @@ export function TranslationRecommendations() {
     selectedRecord?.sourceStatus === 'ready' &&
     selectedRecord.searchStatus !== 'ready';
   const status =
-    selectedRecord?.sourceStatus === 'error'
+    download.isError || selectedRecord?.sourceStatus === 'error'
       ? m.translation_error()
       : selectedRecord?.sourceStatus === 'ready'
         ? preparing
           ? m.translation_preparing()
           : m.translation_downloaded()
         : m.translation_downloading();
-  const downloadError = download.error?.message || selectedRecord?.error;
 
   const selectTranslation = (translation: { id: string; title: string }) => {
     setSelected(translation);
@@ -118,17 +119,14 @@ export function TranslationRecommendations() {
                 max={selectedRecord.manifest.books.length}
               />
             )}
-            {downloadError && (
-              <div role="alert">
-                <p>{downloadError}</p>
-                <Button
-                  size="small"
-                  disabled={download.isPending}
-                  onClick={() => download.mutate(selected)}
-                >
-                  {m.translation_retry()}
-                </Button>
-              </div>
+            {(download.isError || selectedRecord?.error) && (
+              <Button
+                size="small"
+                disabled={download.isPending}
+                onClick={() => download.mutate(selected)}
+              >
+                {m.translation_retry()}
+              </Button>
             )}
             {!download.isPending && (
               <Dialog.Close>{m.annotation_cancel()}</Dialog.Close>

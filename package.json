@@ -12,7 +12,7 @@
     "format": "prettier --write . && eslint --fix",
     "check": "prettier --check .",
     "prepare": "husky",
-    "lexicons": "pnpm --filter @marginsbible/atproto lexicons && pnpm --filter @marginsbible/atproto exec lex build --lexicons ./lexicons --out ../../app/src/lexicons --clear",
+    "lexicons": "pnpm --filter @marginsbible/atproto lexicons",
     "free-ports": "pnpx kill-port 7654"
   },
   "lint-staged": {

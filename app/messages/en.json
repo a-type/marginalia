@@ -178,6 +178,8 @@
   "annotation_previous": "Previous annotation",
   "annotation_next": "Next annotation",
   "annotation_delete": "Delete annotation",
+  "annotation_like": "Like",
+  "annotation_like_error": "Couldn’t load or save your like.",
   "annotation_delete_confirm": "Delete this annotation?",
   "annotation_delete_description": "This will permanently delete the annotation from your account.",
   "annotation_highlight_only": "Highlight",

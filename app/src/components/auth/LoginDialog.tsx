@@ -8,6 +8,7 @@ import {
 } from '@a-type/ui';
 import { useEffect, useState } from 'react';
 import { login } from '../../lib/auth/functions';
+import { showActionError } from '../showActionError';
 
 const lastLoginIdentifierStorageKey = 'margins:last-login-identifier';
 
@@ -45,7 +46,9 @@ export function LoginDialog({ open, setOpen }: LoginDialogProps) {
 
     setLastIdentifier(normalizedIdentifier);
     storeLastLoginIdentifier(normalizedIdentifier);
-    await login({ data: { identifier: normalizedIdentifier } });
+    await login({ data: { identifier: normalizedIdentifier } }).catch(
+      showActionError,
+    );
   };
 
   return (

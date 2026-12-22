@@ -69,7 +69,13 @@ it('serves ingestion, rebuild, and caller-scoped chapter reads over HTTP', async
     });
     expect(exportCalls).toHaveLength(3);
     expect(await (await post('/annotations/chapter', input)).json()).toEqual({
-      records: [{ ...record.record, uri: record.uri }],
+      records: [
+        {
+          ...record.record,
+          uri: record.uri,
+          cid: 'bafyreibfvy6jdg7tr3moh5ke3zq456nqt2p7bmisvhyjy55a2kuqsskcwq',
+        },
+      ],
     });
     expect(
       await (

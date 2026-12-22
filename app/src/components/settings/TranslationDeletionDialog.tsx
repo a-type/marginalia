@@ -3,14 +3,12 @@ import { Button, Dialog, Icon } from '@a-type/ui';
 
 export function TranslationDeletionDialog({
   deleting,
-  error,
   pending,
   isDefault,
   onClose,
   onConfirm,
 }: {
   deleting?: { id: string; title: string };
-  error?: string;
   pending: boolean;
   isDefault: boolean;
   onClose: () => void;
@@ -34,7 +32,6 @@ export function TranslationDeletionDialog({
               ? m.translation_delete_default()
               : m.translation_delete()}
         </Dialog.Description>
-        {error && <p role="alert">{error}</p>}
         <Dialog.Actions>
           <Dialog.Close>{m.annotation_cancel()}</Dialog.Close>
           <Button disabled={pending} onClick={onConfirm}>

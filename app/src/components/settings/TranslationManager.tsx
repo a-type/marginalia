@@ -195,7 +195,6 @@ export function TranslationManager({
       </small>
       <TranslationDeletionDialog
         deleting={deletion.deleting}
-        error={deletion.error}
         pending={deletion.pending}
         isDefault={deletion.isDefault}
         onClose={deletion.close}

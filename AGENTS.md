@@ -86,6 +86,8 @@ After implementing a working component structure, review each component for over
 
 Import design system components from `@a-type/ui` for semantic components. It has most common components. Always favor using design system components with default styling over adding stylesheets.
 
+When an explicit user action (button click, form submission, file selection, retry) fails, show the error once with the static `toast.error(...)` from `import { toast } from '@a-type/ui'`. Call it from the mutation's `onError` or the action's rejection handler, never during render or in an effect. Do not also render the action error inline. Keep field validation, passive loading errors, and persistent job status inline, and preserve retry controls.
+
 ## Styling
 
 The project uses CSS Modules for styling, with a CSS design system library called Arbor applied to a set of UI components in the `@a-type/ui` library.

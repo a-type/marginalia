@@ -13,6 +13,7 @@ import {
 import { downloadTranslation } from '../../lib/bible/translation-jobs';
 import { parseVerseId } from '../../lib/bible/verse';
 import { getHighlightCollections } from '../../lib/highlights/collections';
+import { showActionError } from '../showActionError';
 import {
   bibleSearchQueryOptions,
   translationsQueryOptions,
@@ -105,10 +106,12 @@ function useBibleSearchState(
       rawQuery === query,
   });
   const download = useMutation({
+    onError: showActionError,
     networkMode: 'always',
     mutationFn: () => downloadTranslation(translationId),
   });
   const select = useMutation({
+    onError: showActionError,
     networkMode: 'always',
     mutationFn: async (id: Parameters<typeof parseVerseId>[0]) => {
       const verse = parseVerseId(id);

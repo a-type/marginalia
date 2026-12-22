@@ -7,6 +7,7 @@ import {
   removeTranslation,
 } from '../../lib/bible/translation-jobs';
 import { requestPersistence } from './translationManagerUtils';
+import { showActionError } from '../showActionError';
 
 export function useTranslationImport() {
   const [draft, setDraft] = useState<{
@@ -16,6 +17,7 @@ export function useTranslationImport() {
   const preview = useMutation({
     networkMode: 'always',
     mutationFn: previewTranslation,
+    onError: showActionError,
     onSuccess: (manifest, file) => setDraft({ file, manifest }),
   });
   const importJob = useMutation({
@@ -29,6 +31,7 @@ export function useTranslationImport() {
       );
     },
     onSuccess: () => setDraft(undefined),
+    onError: showActionError,
   });
   const selectFile = (file?: File) => {
     setDraft(undefined);
@@ -37,7 +40,7 @@ export function useTranslationImport() {
   };
   const cancelImport = () => {
     if (draft && importJob.isPending)
-      void removeTranslation(draft.manifest.id).catch(() => {});
+      void removeTranslation(draft.manifest.id).catch(showActionError);
     setDraft(undefined);
   };
   return { draft, setDraft, preview, importJob, selectFile, cancelImport };

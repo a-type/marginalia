@@ -1,0 +1,27 @@
+{
+  "lexicon": 1,
+  "id": "com.marginsbible.like",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A like of another account's annotation. The key is the lowercase hex SHA-256 of the UTF-8 subject URI.",
+      "record": {
+        "type": "object",
+        "required": ["subject", "createdAt"],
+        "properties": {
+          "subject": { "type": "ref", "ref": "#strongRef" },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "strongRef": {
+      "type": "object",
+      "required": ["uri", "cid"],
+      "properties": {
+        "uri": { "type": "string", "format": "at-uri" },
+        "cid": { "type": "string", "format": "cid" }
+      }
+    }
+  }
+}

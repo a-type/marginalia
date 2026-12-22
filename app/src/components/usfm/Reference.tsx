@@ -9,6 +9,7 @@ import {
 import { formatVerseId } from '../../lib/bible/verse';
 import { verseHashScrollIntoView } from '../../lib/bible/verse-scroll';
 import { useReferenceSelections } from '../bible/useReferenceSelections';
+import { retryQuery } from '../showActionError';
 import type { USFMNodeComponentProps } from './types';
 
 export function Reference({ attributes, children }: USFMNodeComponentProps) {
@@ -52,7 +53,10 @@ function ReferenceLink({
             : m.lexicon_passage_loading()}
         </span>
         {retry && (
-          <Button size="small" onClick={() => void retry()}>
+          <Button
+            size="small"
+            onClick={() => retryQuery(retry, m.lexicon_passage_unavailable())}
+          >
             {m.interlinear_retry()}
           </Button>
         )}

@@ -1,4 +1,5 @@
-import { Box, Button, Icon } from '@a-type/ui';
+import { m } from '#/paraglide/messages';
+import { Box, Button, Icon, toast } from '@a-type/ui';
 import { useState } from 'react';
 import { updateApp, useIsUpdateAvailable } from './updateState.ts';
 
@@ -37,6 +38,9 @@ export function UpdatePrompt({ className }: UpdatePromptProps) {
           try {
             setLoading(true);
             await updateApp(true);
+          } catch (error) {
+            console.error('Service worker update failed', error);
+            toast.error(m.updates_install_error());
           } finally {
             setLoading(false);
           }

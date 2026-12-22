@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "lexicons": "lex build --lexicons ./lexicons --out ./src/lexicons --clear",
+    "lexicons": "lex build --lexicons ./lexicons --out ./src/lexicons --override",
     "build": "tsc"
   },
   "dependencies": {

@@ -5,5 +5,6 @@
 export * as annotation from "./marginsbible/annotation.js";
 export * as follow from "./marginsbible/follow.js";
 export * as highlight from "./marginsbible/highlight.js";
+export * as like from "./marginsbible/like.js";
 export * as profile from "./marginsbible/profile.js";
 export * as commentary from "./marginsbible/commentary.js";

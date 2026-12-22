@@ -1,8 +1,9 @@
 # Margins
 
 Margins is a Bible reader with decentralized social commentary. Bible text is
-loaded from USFM, and annotations, highlights, profiles, and follows are stored
-as ATProto records.
+loaded from USFM, and annotations, highlights, profiles, follows, and annotation
+likes are stored as ATProto records. Likes are public and reference the annotation
+URI and CID. Unliking deletes the like record.
 
 ## Development
 
@@ -17,8 +18,9 @@ openssl rand -base64 32
 ```
 
 Margins uses HappyView v3. The provisioning command enables service-proxy routing, preserves the existing
-proxy mode, and adds `com.atproto.repo.putRecord` to an allowlist when needed.
-It stops with an error if the proxy policy explicitly blocks repository writes.
+proxy mode, and adds `com.atproto.repo.putRecord`, `com.atproto.repo.getRecord`,
+and `com.atproto.repo.deleteRecord` to an allowlist when needed.
+It stops with an error if the proxy policy explicitly blocks these methods.
 If you already have a `.env`, set
 `HAPPYVIEW_VERSION=3.0.0-beta.40`, then pull and restart HappyView before provisioning.
 The v3 database upgrade is irreversible; back up any data you want to keep first:
