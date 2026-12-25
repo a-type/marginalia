@@ -91,6 +91,10 @@ describe('parseScriptureCitation', () => {
     ['John 1:4-2:3, 5-7', 'JHN', 1, 4, '4-2:3,2:5-2:7'],
     ['Luke 1:39-45(46-55)', 'LUK', 1, 39, '39-45,46-55'],
     ['Psalm 90:1-8 [9-11] 12', 'PSA', 90, 1, '1-8,9-11,12'],
+    ['Luke 2:[1-7] 8-20', 'LUK', 2, 1, '1-7,8-20'],
+    ['Luke 2: [1-7], 8-20', 'LUK', 2, 1, '1-7,8-20'],
+    ['Luke 2:[1-7]', 'LUK', 2, 1, '1-7'],
+    ['Luke 2:[1-7] 10-20', 'LUK', 2, 1, '1-7,10-20'],
     ['John 3:start-end', 'JHN', 3, undefined, 'start-end'],
     ['2 Chronicles 29 † 1-11,20-30,35-36', '2CH', 29, 1, '1-11,20-30,35-36'],
     ['Psalm 23†4', 'PSA', 23, 4, '4'],
@@ -158,6 +162,27 @@ describe('parseScriptureCitation', () => {
         availableVerses,
       ),
     ).toEqual(availableVerses);
+  });
+
+  it('includes a leading bracketed range without filling gaps', () => {
+    const availableVerses = Array.from({ length: 20 }, (_, index) =>
+      formatVerseId('LUK', 2, index + 1),
+    );
+    for (const [citation, expected] of [
+      ['Luke 2:[1-7] 8-20', availableVerses],
+      [
+        'Luke 2:[1-7] 10-20',
+        [...availableVerses.slice(0, 7), ...availableVerses.slice(9)],
+      ],
+    ] as const) {
+      const reference = parseScriptureCitation(citation)!;
+      expect(
+        resolveVerseSelection(
+          referenceVerseSelection(reference)!,
+          availableVerses,
+        ),
+      ).toEqual(expected);
+    }
   });
 
   it.each([
