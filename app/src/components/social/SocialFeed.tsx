@@ -1,31 +1,67 @@
-import { Avatar, Box, Button, TextSkeleton } from '@a-type/ui';
-import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { Avatar, Box, Button, Tabs, TextSkeleton } from '@a-type/ui';
+import {
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { m } from '#/paraglide/messages';
 import type { listFollowingAnnotationsPage } from '../../lib/annotations/functions';
 import { parseVerseId } from '../../lib/bible/verse';
 import type { SocialProfile } from '../../lib/social/functions';
 import {
-  followingAnnotationsQueryOptions,
+  feedQueryOptions,
+  openedFeedAnnotationKey,
   profilesForDidsQueryOptions,
 } from '../../queries/social';
 import { translationBookVersesQueryOptions } from '../../queries/translations';
 import { useAddReadingTab } from '../app/readingTabs';
 import { retryQuery } from '../showActionError';
-import cls from './FollowingAnnotations.module.css';
+import cls from './SocialFeed.module.css';
 
 type FeedAnnotation = Awaited<
   ReturnType<typeof listFollowingAnnotationsPage>
 >['annotations'][number];
 
-export function FollowingAnnotations({
+export function SocialFeed({
   accountDid,
   translationId,
 }: {
-  accountDid: string;
+  accountDid?: string | null;
   translationId: string;
 }) {
-  const feed = useInfiniteQuery(followingAnnotationsQueryOptions(accountDid));
+  const recommended = <AnnotationFeed translationId={translationId} />;
+  if (!accountDid) return recommended;
+  return (
+    <Tabs key={accountDid} defaultValue="recommended">
+      <Box p squish="vertical">
+        <Tabs.List aria-label={m.app_tab_social()}>
+          <Tabs.Trigger value="recommended">
+            {m.social_recommended()}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="following">{m.social_following()}</Tabs.Trigger>
+        </Tabs.List>
+      </Box>
+      <Tabs.Content value="recommended">{recommended}</Tabs.Content>
+      <Tabs.Content value="following">
+        <AnnotationFeed
+          followingDid={accountDid}
+          translationId={translationId}
+        />
+      </Tabs.Content>
+    </Tabs>
+  );
+}
+
+function AnnotationFeed({
+  followingDid,
+  translationId,
+}: {
+  followingDid?: string;
+  translationId: string;
+}) {
+  const feed = useInfiniteQuery(feedQueryOptions(followingDid));
   const seen = new Set<string>();
   const pages = feed.data?.pages.map((page) =>
     page.annotations.filter(({ id }) => {
@@ -37,7 +73,10 @@ export function FollowingAnnotations({
   const showError = feed.isError && (!feed.data || feed.isFetchNextPageError);
 
   return (
-    <section className={cls.feed} aria-label={m.social_feed_title()}>
+    <section
+      className={cls.feed}
+      aria-label={followingDid ? m.social_feed_title() : m.social_recommended()}
+    >
       {feed.isPending && (
         <Box col>
           <p role="status" className="sr-only">
@@ -54,7 +93,11 @@ export function FollowingAnnotations({
       )}
       {!feed.isError && !feed.isPending && !feed.hasNextPage && !seen.size && (
         <Box p>
-          <p>{m.social_feed_empty()}</p>
+          <p>
+            {followingDid
+              ? m.social_feed_empty()
+              : m.social_recommended_empty()}
+          </p>
         </Box>
       )}
       {pages?.map((annotations) =>
@@ -119,6 +162,7 @@ function AnnotationPost({
   translationId: string;
 }) {
   const addReadingTab = useAddReadingTab();
+  const client = useQueryClient();
   const bookIds = [
     ...new Set(annotation.verses.map((id) => parseVerseId(id).bookId)),
   ];
@@ -172,6 +216,10 @@ function AnnotationPost({
           const first = verses.at(0);
           if (!first) return;
           const { bookId, chapter } = parseVerseId(first);
+          client.setQueryData(
+            openedFeedAnnotationKey(annotation.id),
+            annotation,
+          );
           addReadingTab({
             translation: translationId,
             book: bookId,

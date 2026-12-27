@@ -206,6 +206,31 @@ test('indexing hook forwards events and surfaces upstream errors', async () => {
   await assert.rejects(handle(event), /Annotation indexing failed \(503\)/);
 });
 
+test('recommendations are public and forward only pagination', async () => {
+  const recommended = await loadScript('list-recommended-annotations', {
+    'happyview.http': {
+      async post(url, options) {
+        assert.match(url, /\/annotations\/recommended$/);
+        assert.deepEqual(JSON.parse(options.body), {
+          limit: 2,
+          cursor: 'first',
+        });
+        return { status: 200, body: '{"records":[],"cursor":"next"}' };
+      },
+    },
+  });
+  assert.deepEqual(
+    plain(
+      await recommended(
+        { limit: '2', cursor: 'first', callerDid: 'did:me' },
+        {},
+      ),
+    ),
+    { records: [], cursor: 'next' },
+  );
+  await assert.rejects(recommended({ limit: 101 }, {}), /Invalid limit/);
+});
+
 test('indexer queries use only the authenticated caller and validate responses', async () => {
   const requests = [];
   const http = {

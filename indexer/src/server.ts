@@ -48,11 +48,14 @@ export function createIndexerServer(store: IndexStore) {
           send(200, { ok: true });
           break;
         case '/annotations/chapter':
+        case '/annotations/recommended':
         case '/annotations/following': {
           const page =
             request.url === '/annotations/chapter'
               ? store.listChapter(input)
-              : store.listFollowing(input);
+              : request.url === '/annotations/recommended'
+                ? store.listRecommended(input)
+                : store.listFollowing(input);
           // The index stores the record body, not its repository envelope.
           const records = await Promise.all(
             page.records.map(async ({ uri, ...record }) => ({

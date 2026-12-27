@@ -7,3 +7,4 @@ export { main as default } from "./annotation.defs.js";
 export * as listFollowing from "./annotation/listFollowing.js";
 export * as listForChapter from "./annotation/listForChapter.js";
 export * as listMine from "./annotation/listMine.js";
+export * as listRecommended from "./annotation/listRecommended.js";

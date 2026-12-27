@@ -264,13 +264,16 @@ describe('current Bluesky profile and graph queries', () => {
     );
   });
 
-  it('does not request annotation author profiles without a session', async () => {
+  it('requests public annotation author profiles without a session', async () => {
     getHappyViewSession.mockResolvedValue(null);
+    fetchXrpcRecordPage.mockResolvedValue({ records: [] });
     const authorDid = 'did:plc:zyxwvutsrqponmlkjihgfedcba';
 
     await expect(
       getProfilesForDids({ data: { dids: [authorDid] } }),
     ).resolves.toEqual([]);
-    expect(fetchXrpcRecordPage).not.toHaveBeenCalled();
+    expect(fetchXrpcRecordPage).toHaveBeenCalledWith(null, expect.any(String), {
+      dids: authorDid,
+    });
   });
 });

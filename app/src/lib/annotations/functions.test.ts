@@ -3,6 +3,7 @@ import {
   deleteAnnotation,
   listChapterAnnotations,
   listFollowingAnnotationsPage,
+  listRecommendedAnnotationsPage,
   listMyAnnotationsPage,
   uploadAnnotation,
 } from './functions';
@@ -35,6 +36,19 @@ describe('chapter annotation records', () => {
     getAuthenticatedHappyViewClient.mockReset();
     getHappyViewSession.mockReset();
     parseAtRecordUri.mockReset();
+  });
+
+  it('pages through public recommendations without requiring a session', async () => {
+    fetchXrpcRecordPage.mockResolvedValue({ records: [], cursor: 'next' });
+    await expect(
+      listRecommendedAnnotationsPage({ data: { cursor: 'previous' } }),
+    ).resolves.toEqual({ annotations: [], cursor: 'next' });
+    expect(fetchXrpcRecordPage).toHaveBeenCalledWith(
+      null,
+      'com.marginsbible.annotation.listRecommended',
+      { cursor: 'previous' },
+    );
+    expect(getHappyViewSession).not.toHaveBeenCalled();
   });
 
   it('does not request the following feed without a session', async () => {

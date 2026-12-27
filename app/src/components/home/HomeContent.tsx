@@ -5,7 +5,7 @@ import { getVisitedBefore } from '../../lib/firstTimeUse/visitedBeforeState';
 import { m } from '../../paraglide/messages';
 import { currentUserDidQueryOptions } from '../../queries/user';
 import { InstallHint } from '../app/InstallHint';
-import { FollowingAnnotations } from '../social/FollowingAnnotations';
+import { SocialFeed } from '../social/SocialFeed';
 import { Introduction } from './Introduction';
 import { Lectionary } from './Lectionary';
 
@@ -42,12 +42,10 @@ function ReturningVisitorContent() {
     <>
       <Lectionary readingTypes={['daily', 'red_letter']} />
       <Divider />
-      {userDidQuery.data && (
-        <FollowingAnnotations
-          accountDid={userDidQuery.data}
-          translationId={readStoredTranslationId()}
-        />
-      )}
+      <SocialFeed
+        accountDid={userDidQuery.data}
+        translationId={readStoredTranslationId()}
+      />
     </>
   );
 }

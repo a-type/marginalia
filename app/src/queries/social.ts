@@ -1,6 +1,9 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
-import { listFollowingAnnotationsPage } from '../lib/annotations/functions';
+import {
+  listFollowingAnnotationsPage,
+  listRecommendedAnnotationsPage,
+} from '../lib/annotations/functions';
 import { getAnnotationLike } from '../lib/annotations/likes';
 import {
   getCurrentBlueskyProfile,
@@ -37,15 +40,30 @@ export const followedProfilesQueryOptions = queryOptions({
 
 export const followingAnnotationsQueryKey = ['social', 'following-annotations'];
 
-export const followingAnnotationsQueryOptions = (accountDid: string) =>
+export const recommendedAnnotationsQueryKey = [
+  'social',
+  'recommended-annotations',
+];
+
+export const openedFeedAnnotationKey = (id?: string) => [
+  'social',
+  'opened-annotation',
+  id,
+];
+
+export const feedQueryOptions = (followingDid?: string) =>
   infiniteQueryOptions({
-    queryKey: [...followingAnnotationsQueryKey, accountDid],
+    queryKey: followingDid
+      ? [...followingAnnotationsQueryKey, followingDid]
+      : recommendedAnnotationsQueryKey,
     queryFn: ({ pageParam }) =>
-      listFollowingAnnotationsPage({ data: { cursor: pageParam } }),
+      followingDid
+        ? listFollowingAnnotationsPage({ data: { cursor: pageParam } })
+        : listRecommendedAnnotationsPage({ data: { cursor: pageParam } }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage, _pages, _lastPageParam, pageParams) =>
       pageParams.includes(lastPage.cursor) ? undefined : lastPage.cursor,
-    staleTime: Infinity,
+    staleTime: followingDid ? Infinity : 5 * 60_000,
     gcTime: Infinity,
   });
 

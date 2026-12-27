@@ -11,15 +11,46 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { listFollowingAnnotationsPage } from '../../lib/annotations/functions';
+import {
+  listFollowingAnnotationsPage,
+  listRecommendedAnnotationsPage,
+} from '../../lib/annotations/functions';
 import { profilesForDidsQueryOptions } from '../../queries/social';
 import { translationBookVersesQueryOptions } from '../../queries/translations';
 import { getScrollRestorationKey } from '../../scrollRestoration';
-import { FollowingAnnotations } from './FollowingAnnotations';
+import { SocialFeed } from './SocialFeed';
 
 vi.mock('../../lib/annotations/functions', () => ({
   listFollowingAnnotationsPage: vi.fn(),
+  listRecommendedAnnotationsPage: vi.fn(),
 }));
+
+it('shows recommendations without a Following tab when signed out', async () => {
+  vi.mocked(listRecommendedAnnotationsPage).mockResolvedValue({
+    annotations: [],
+  });
+  const client = new QueryClient();
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(SocialFeed, { translationId: 'eng_asv' }),
+      ),
+    );
+    await expect.element(page.getByText('No annotations yet.')).toBeVisible();
+    await expect.element(page.getByRole('tablist')).not.toBeInTheDocument();
+    expect(listFollowingAnnotationsPage).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+    container.remove();
+    client.clear();
+    vi.clearAllMocks();
+  }
+});
 
 it('opens a whole feed item and restores loaded pages and scroll position on return', async () => {
   const accountDid = 'did:plc:reader';
@@ -44,7 +75,10 @@ it('opens a whole feed item and restores loaded pages and scroll position on ret
   } satisfies Awaited<
     ReturnType<typeof listFollowingAnnotationsPage>
   >['annotations'][number];
-  const loadPage = vi.mocked(listFollowingAnnotationsPage);
+  vi.mocked(listFollowingAnnotationsPage).mockResolvedValue({
+    annotations: [],
+  });
+  const loadPage = vi.mocked(listRecommendedAnnotationsPage);
   loadPage.mockImplementation(async ({ data }) =>
     data.cursor
       ? {
@@ -106,7 +140,7 @@ it('opens a whole feed item and restores loaded pages and scroll position on ret
           'data-scroll-restoration-id': 'home',
           style: { height: '120px', overflow: 'auto' },
         },
-        createElement(FollowingAnnotations, { accountDid, translationId }),
+        createElement(SocialFeed, { accountDid, translationId }),
       ),
   });
   const readerRoute = createRoute({
@@ -150,6 +184,13 @@ it('opens a whole feed item and restores loaded pages and scroll position on ret
         createElement(RouterProvider, { router }),
       ),
     );
+    await expect.element(page.getByText('@friend.example')).toBeVisible();
+    expect(listFollowingAnnotationsPage).not.toHaveBeenCalled();
+    await page.getByRole('tab', { name: 'Following' }).click();
+    await expect
+      .element(page.getByText('No annotations from people you follow yet.'))
+      .toBeVisible();
+    await page.getByRole('tab', { name: 'Recommended' }).click();
     await expect.element(page.getByText('@friend.example')).toBeVisible();
     await expect
       .poll(() => container.querySelector('article img')?.getAttribute('src'))

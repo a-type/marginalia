@@ -7,7 +7,6 @@ import { createIndexerServer } from './server.ts';
 import { IndexStore } from './store.ts';
 
 const Annotation = marginsbible.annotation;
-const Follow = marginsbible.follow;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -52,11 +51,10 @@ it('serves ingestion, rebuild, and caller-scoped chapter reads over HTTP', async
         const collection = requestUrl.searchParams.get('collection');
         return Promise.resolve(
           Response.json(
-            collection === Follow.$nsid
+            collection !== Annotation.$nsid ||
+              requestUrl.searchParams.has('cursor')
               ? { records: [] }
-              : requestUrl.searchParams.has('cursor')
-                ? { records: [] }
-                : { records: [record], cursor: 'next-page' },
+              : { records: [record], cursor: 'next-page' },
           ),
         );
       }
@@ -67,8 +65,9 @@ it('serves ingestion, rebuild, and caller-scoped chapter reads over HTTP', async
       adminKey: 'test-admin-key',
       indexerUrl: baseUrl,
     });
-    expect(exportCalls).toHaveLength(3);
-    expect(await (await post('/annotations/chapter', input)).json()).toEqual({
+    expect(exportCalls).toHaveLength(4);
+    const chapter = await (await post('/annotations/chapter', input)).json();
+    expect(chapter).toEqual({
       records: [
         {
           ...record.record,
@@ -77,6 +76,9 @@ it('serves ingestion, rebuild, and caller-scoped chapter reads over HTTP', async
         },
       ],
     });
+    expect(await (await post('/annotations/recommended', {})).json()).toEqual(
+      chapter,
+    );
     expect(
       await (
         await post('/annotations/chapter', {

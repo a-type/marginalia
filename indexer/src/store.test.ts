@@ -68,6 +68,59 @@ afterEach(() => {
 });
 
 describe('annotation index', () => {
+  it('ranks public annotations by distinct non-author likes and time across pages', () => {
+    const index = store();
+    const older = annotation(
+      stranger,
+      'older',
+      undefined,
+      '2025-01-01T00:00:00Z',
+    );
+    const newer = annotation(
+      friend,
+      'newer',
+      undefined,
+      '2025-01-01T12:00:00Z',
+    );
+    const fresh = annotation(me, 'fresh', undefined, '2025-01-02T06:00:00Z');
+    const like = (did: string, key = 'one') => ({
+      uri: `at://${did}/${marginsbible.like.$nsid}/${key}`,
+      collection: marginsbible.like.$nsid,
+      action: 'create',
+      record: {
+        $type: marginsbible.like.$nsid,
+        createdAt: '2025-01-01T01:00:00Z',
+        subject: {
+          uri: older.uri,
+          cid: 'bafyreibfvy6jdg7tr3moh5ke3zq456nqt2p7bmisvhyjy55a2kuqsskcwq',
+        },
+      },
+    });
+    const id = index.startRebuild();
+    index.stageRebuild(id, [
+      like(me),
+      like(me, 'duplicate'),
+      like(stranger),
+      older,
+      newer,
+      fresh,
+      annotation(me, 'empty', []),
+    ]);
+    index.finishRebuild(id);
+    const first = index.listRecommended({ limit: 2 });
+    expect(first.records.map(({ uri }) => uri)).toEqual([fresh.uri, older.uri]);
+    const last = index.listRecommended({ cursor: first.cursor });
+    expect(last.records.map(({ uri }) => uri)).toEqual([newer.uri]);
+    expect(last.cursor).toBeUndefined();
+    index.ingest({ ...like(me), action: 'delete' });
+    index.ingest({ ...like(me, 'duplicate'), action: 'delete' });
+    expect(index.listRecommended({}).records.map(({ uri }) => uri)).toEqual([
+      fresh.uri,
+      newer.uri,
+      older.uri,
+    ]);
+  });
+
   it('pages only through followed authors by creation time and URI, even when new posts arrive', () => {
     const index = store();
     ready(index);

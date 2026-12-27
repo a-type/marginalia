@@ -134,6 +134,30 @@ async function waitForHappyView() {
   });
 }
 
+async function checkHappyViewVersion() {
+  const config = await getJson('/config');
+  const version =
+    typeof config?.version === 'string'
+      ? /^3\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+          config.version,
+        )
+      : null;
+  const prerelease = version?.[3];
+  const beta = prerelease && /^beta\.(\d+)$/.exec(prerelease);
+  if (
+    !version ||
+    (version[1] === '0' &&
+      version[2] === '0' &&
+      prerelease &&
+      !(beta && Number(beta[1]) >= 51) &&
+      !/^rc\.\d+$/.test(prerelease))
+  ) {
+    throw new Error(
+      `Margins requires HappyView 3.0.0-beta.51 or newer in v3; the configured server reports ${JSON.stringify(config?.version) ?? 'no version'}. Upgrade and restart HappyView before provisioning.`,
+    );
+  }
+}
+
 async function post(path, body) {
   return requestJsonApi(path, 'POST', body);
 }
@@ -146,6 +170,7 @@ async function installPlugins() {
   const plugins = [
     {
       name: 'happyview-typescript',
+      version: '1.0.0-beta.3',
       capabilities: [
         'library:call',
         'script:host',
@@ -155,8 +180,16 @@ async function installPlugins() {
         'wasi:stdio',
       ],
     },
-    { name: 'happyview-db', capabilities: ['records:read'] },
-    { name: 'happyview-http', capabilities: ['network:request:unrestricted'] },
+    {
+      name: 'happyview-db',
+      version: '1.0.0-beta.3',
+      capabilities: ['records:read'],
+    },
+    {
+      name: 'happyview-http',
+      version: '1.0.0-beta.3',
+      capabilities: ['network:request:unrestricted'],
+    },
   ];
   for (const plugin of plugins) {
     if (
@@ -167,7 +200,7 @@ async function installPlugins() {
     const registry = {
       did: 'did:plc:mo7vq4jbioxwafy5zkcc3eux',
       name: plugin.name,
-      channel: 'beta',
+      version: plugin.version,
     };
     const preview = JSON.parse(
       await post('/admin/plugins/preview', { registry }),
@@ -178,7 +211,7 @@ async function installPlugins() {
       preview.capabilities.declared.some(
         ({ name }) => !plugin.capabilities.includes(name),
       ) ||
-      typeof preview.registry?.version !== 'string'
+      preview.registry?.version !== plugin.version
     ) {
       throw new Error(`Unexpected capabilities or version for ${plugin.name}`);
     }
@@ -301,6 +334,7 @@ async function configureApiClient() {
 }
 
 await waitForHappyView();
+await checkHappyViewVersion();
 await configureXrpcProxy();
 await installPlugins();
 
@@ -333,6 +367,7 @@ const queryLexicons = lexicons
 for (const collection of [
   'com.marginsbible.annotation',
   'com.marginsbible.follow',
+  'com.marginsbible.like',
 ]) {
   await post('/admin/scripts', {
     id: `record.index:${collection}`,
@@ -370,6 +405,12 @@ const scripts = [
     id: 'xrpc.query:com.marginsbible.annotation.listFollowing',
     file: 'list-following-annotations.ts',
     description: 'Pages through annotations from followed accounts.',
+  },
+  {
+    id: 'xrpc.query:com.marginsbible.annotation.listRecommended',
+    file: 'list-recommended-annotations.ts',
+    description:
+      'Pages through public annotations ranked by likes and recency.',
   },
   {
     id: 'xrpc.query:com.marginsbible.follow.list',
@@ -410,5 +451,5 @@ for (const script of scripts) {
 await configureApiClient();
 
 console.info(
-  `Provisioned ${lexicons.length} lexicons, ${scripts.length} query scripts, and annotation/follow record hooks in HappyView.`,
+  `Provisioned ${lexicons.length} lexicons, ${scripts.length} query scripts, and annotation/follow/like record hooks in HappyView.`,
 );

@@ -12,15 +12,15 @@ const recordPageSchema = z
   .passthrough();
 
 export async function fetchXrpcRecordPage(
-  session: HappyViewSession,
+  session: HappyViewSession | null,
   nsid: string,
   params: Record<string, string>,
 ) {
   const query = new URLSearchParams(params);
-  const response = await session.fetchHandler(
-    `/xrpc/${nsid}?${query.toString()}`,
-    { method: 'GET' },
-  );
+  const path = `/xrpc/${nsid}?${query.toString()}`;
+  const response = session
+    ? await session.fetchHandler(path, { method: 'GET' })
+    : await fetch(path, { credentials: 'omit' });
   if (!response.ok) {
     throw new AppError(
       AppError.Code.ExternalServiceError,

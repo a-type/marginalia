@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { HomeContent } from '#/components/home/HomeContent';
 import { getShowHomeOnStartup } from '#/components/home/useShowHomeOnStartup';
 import { readStoredTranslationId } from '#/lib/bible/source';
-import { followingAnnotationsQueryOptions } from '#/queries/social';
+import { feedQueryOptions } from '#/queries/social';
 import { currentUserDidQueryOptions } from '#/queries/user';
 import { AppShell } from '../components/app/AppShell';
 import {
@@ -32,30 +32,13 @@ export const Route = createFileRoute('/')({
       const lectionary = context.queryClient.prefetchQuery(
         lectionaryReadingsQueryOptions(formatLectionaryDate(new Date()), 'rcl'),
       );
-      const did = context.queryClient.getQueryData(
-        currentUserDidQueryOptions.queryKey,
-      );
-      if (
-        did &&
-        context.queryClient.getQueryData(
-          followingAnnotationsQueryOptions(did).queryKey,
-        )
-      ) {
+      if (context.queryClient.getQueryData(feedQueryOptions().queryKey)) {
         await lectionary;
       }
+      void context.queryClient.prefetchInfiniteQuery(feedQueryOptions());
     }
 
-    void context.queryClient
-      .prefetchQuery(currentUserDidQueryOptions)
-      .then(() => {
-        const did = context.queryClient.getQueryData(
-          currentUserDidQueryOptions.queryKey,
-        );
-        if (did)
-          void context.queryClient.prefetchInfiniteQuery(
-            followingAnnotationsQueryOptions(did),
-          );
-      });
+    void context.queryClient.prefetchQuery(currentUserDidQueryOptions);
     return readStoredTranslationId();
   },
   component: HomePage,

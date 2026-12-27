@@ -242,7 +242,7 @@ async function getProfileForDid(session: HappyViewSession, did: string) {
 }
 
 async function getProfilesByDids(
-  session: HappyViewSession,
+  session: HappyViewSession | null,
   dids: readonly string[],
 ) {
   const uniqueDids = [...new Set(dids)];
@@ -269,7 +269,6 @@ async function getProfilesByDids(
 export async function getProfilesForDids({ data }: { data: unknown }) {
   const { dids } = profilesForDidsInputSchema.parse(data);
   const session = await getHappyViewSession();
-  if (!session) return [];
   return getProfilesByDids(session, dids);
 }
 

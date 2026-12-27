@@ -68,12 +68,17 @@ it('runs the rebuild command against HappyView and the indexer', async () => {
         .filter((call) => call.url.startsWith('/api/admin/records?'))
         .map((call) => new URL(call.url, origin).searchParams.get('collection'))
         .sort(),
-    ).toEqual(['com.marginsbible.annotation', 'com.marginsbible.follow']);
+    ).toEqual([
+      'com.marginsbible.annotation',
+      'com.marginsbible.follow',
+      'com.marginsbible.like',
+    ]);
     expect(
       calls
         .filter((call) => call.url === '/rebuild/records')
         .map((call) => JSON.parse(call.body)),
     ).toEqual([
+      { id: rebuildId, events: [] },
       { id: rebuildId, events: [] },
       { id: rebuildId, events: [] },
     ]);

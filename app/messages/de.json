@@ -185,6 +185,8 @@
   "profile_save": "Profil speichern",
   "social_people_title": "Personen",
   "social_feed_title": "Anmerkungen von Personen, denen du folgst",
+  "social_recommended": "Empfohlen",
+  "social_recommended_empty": "Noch keine Anmerkungen.",
   "social_feed_loading": "Anmerkungen werden geladen…",
   "social_feed_empty": "Noch keine Anmerkungen von Personen, denen du folgst.",
   "social_feed_error": "Anmerkungen konnten nicht geladen werden.",

@@ -22,7 +22,9 @@ proxy mode, and adds `com.atproto.repo.putRecord`, `com.atproto.repo.getRecord`,
 and `com.atproto.repo.deleteRecord` to an allowlist when needed.
 It stops with an error if the proxy policy explicitly blocks these methods.
 If you already have a `.env`, set
-`HAPPYVIEW_VERSION=3.0.0-beta.40`, then pull and restart HappyView before provisioning.
+`HAPPYVIEW_VERSION=3.0.0-beta.51`, then pull and restart HappyView before provisioning.
+If provisioning reports HappyView v2, check that `HAPPYVIEW_BASE_URL` points to
+the upgraded instance and that the old container has been recreated.
 The v3 database upgrade is irreversible; back up any data you want to keep first:
 
 ```sh
@@ -58,8 +60,10 @@ pnpm happyview:provision
 
 Run `pnpm happyview:check` to type-check and test the TypeScript scripts.
 
-Provisioning installs the official beta TypeScript interpreter and the
-`happyview.db` and `happyview.http` libraries from the HappyProto registry.
+Provisioning installs version `1.0.0-beta.3` of the official TypeScript
+interpreter and the `happyview.db` and `happyview.http` libraries from the
+HappyProto registry. These versions require HappyView `3.0.0-beta.51` or newer
+in v3.
 The HTTP library can reach internal services; only trusted operators should
 have permission to install scripts. Registry access is required on startup.
 HappyView blocks requests to private addresses by default. Compose and Railway
@@ -329,7 +333,7 @@ It has no public domain, published container
 port, or Caddy route. Its unauthenticated HTTP API is for trusted private
 services only; do not expose it through public ingress.
 
-HappyView record hooks forward annotation and follow creates, updates, and
+HappyView record hooks forward annotation, follow, and like creates, updates, and
 deletes to the indexer. A write is acknowledged only after the projection
 transaction commits. The chapter XRPC query continues to authenticate through
 HappyView, forwarding only `caller_did`, the book, and the chapter. The
@@ -337,11 +341,19 @@ indexer resolves self/followed authors and exact chapter membership in SQL
 before loading documents. Cross-book and noncontiguous verse selections work;
 blank comments and invalid records are logged and excluded. Results retain
 newest-first ordering, ascending URI ties, and the existing all-results shape.
-The Social tab uses `com.marginsbible.annotation.listFollowing` to page through
-annotations from followed accounts, newest first. It previews verses in the
-current translation and opens the annotation in a new reading tab. Deploy the
-updated indexer and re-provision HappyView before using the feed. Existing
-OAuth sessions may need to sign in again to grant the new RPC scope.
+
+Home defaults to **Recommended** (`com.marginsbible.annotation.listRecommended`),
+a public feed ranked by creation time plus `log2(1 + likes)` days. One like
+offsets a day of age, three offset two days, and seven offset three. Each
+account other than the author counts once per annotation URI. Future-dated
+posts are excluded until their creation time. Ties use descending URI.
+Signed-in readers can switch to **Following**
+(`com.marginsbible.annotation.listFollowing`) for followed accounts only,
+newest first. Both feeds preview verses in the current translation and open
+annotations in a new reading tab.
+
+Deploy the updated indexer, re-provision HappyView, then rebuild the index
+as described below to include existing likes.
 Highlights and the caller's annotation sync endpoint still use HappyView.
 
 Provisioning substitutes `ANNOTATION_INDEXER_URL` into the Lua scripts. For
@@ -433,9 +445,8 @@ Compose, use `docker compose exec annotation-indexer node src/stats-main.ts`.
 Locally, use `INDEXER_DATABASE_PATH=/path/to/index.sqlite pnpm --filter
 @marginsbible/indexer stats`.
 
-The index stores full annotation documents plus exact chapter memberships
-and follow edges. Its author/creation-time index prepares for a future
-followed-user feed, but no feed API is implemented here.
+The index stores full annotation documents, exact chapter memberships,
+follow edges, and likes keyed by record URI.
 
 ## Progressive web app
 

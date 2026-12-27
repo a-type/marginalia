@@ -18,9 +18,7 @@ import cls from './AnnotationPane.module.css';
 import { annotationPaneActions } from './annotationPaneState';
 import {
   useAnnotationPaneState,
-  useAnnotationVerseIds,
   useOpenAnnotation,
-  usePrimarySelectedVerseAnnotations,
   usePrimarySelectedVerseId,
   useSetOpenAnnotation,
   useSetSelectedVerseId,
@@ -80,16 +78,13 @@ export function AnnotationPane({
     onError: showActionError,
   });
 
-  const selectedVerseAnnotations = usePrimarySelectedVerseAnnotations();
   const {
     current: openAnnotation,
+    total,
     next: nextAnnotation,
     previous: previousAnnotation,
   } = useOpenAnnotation();
-  const openAnnotationVerses = useAnnotationVerseIds(
-    openAnnotation?.id ?? null,
-  );
-  const firstOpenAnnotationVerse = openAnnotationVerses.at(0);
+  const firstOpenAnnotationVerse = openAnnotation?.verses.at(0);
 
   const openVerse = useEffectEvent(onOpenVerse);
   useEffect(() => {
@@ -136,12 +131,12 @@ export function AnnotationPane({
             deleteMutation.variables.id === openAnnotation.id
           }
           onPrevious={
-            selectedVerseAnnotations.length > 1
+            total > 1
               ? () => handleOpenAnnotation(previousAnnotation?.id)
               : undefined
           }
           onNext={
-            selectedVerseAnnotations.length > 1
+            total > 1
               ? () => handleOpenAnnotation(nextAnnotation?.id)
               : undefined
           }

@@ -196,6 +196,8 @@
   "profile_save": "Save profile",
   "social_people_title": "People",
   "social_feed_title": "Annotations from people you follow",
+  "social_recommended": "Recommended",
+  "social_recommended_empty": "No annotations yet.",
   "social_feed_loading": "Loading annotations…",
   "social_feed_empty": "No annotations from people you follow yet.",
   "social_feed_error": "Could not load annotations.",

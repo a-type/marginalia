@@ -6,7 +6,10 @@ import { m } from '#/paraglide/messages';
 import type { AnnotationRecord } from '../../lib/annotations/collections';
 import { setAnnotationLike } from '../../lib/annotations/likes';
 import { isTranslationId } from '../../lib/bible/source';
-import { annotationLikeQueryOptions } from '../../queries/social';
+import {
+  annotationLikeQueryOptions,
+  recommendedAnnotationsQueryKey,
+} from '../../queries/social';
 import { readerManifestQueryOptions } from '../../queries/translations';
 import { useSelectTranslation } from '../bible/useSelectTranslation';
 import { retryQuery } from '../showActionError';
@@ -147,6 +150,9 @@ function AnnotationLikeButton({
     onSuccess: async (liked) => {
       await client.cancelQueries({ queryKey: options.queryKey });
       client.setQueryData(options.queryKey, liked);
+      await client.invalidateQueries({
+        queryKey: recommendedAnnotationsQueryKey,
+      });
     },
   });
 

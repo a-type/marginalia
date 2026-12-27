@@ -5,16 +5,19 @@ import {
   useDbClient,
   useLiveQuery,
 } from '@tanstack/react-db';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useLocation } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
 import { useEffect } from 'react';
 
 import {
   annotationCollectionOptions,
+  type AnnotationRecord,
   getAnnotationCollections,
 } from '../../lib/annotations/collections';
 import { getReadingMask } from '../../lib/bible/reading-mask';
 import type { VerseId } from '../../lib/bible/verse';
+import { openedFeedAnnotationKey } from '../../queries/social';
 import { useSelectedVerseIds } from './VerseSelection';
 import {
   annotationPaneActions,
@@ -177,20 +180,22 @@ export function useVerseAnnotations(verseId: VerseId | null) {
 
 export function usePrimarySelectedVerseAnnotations() {
   const selectedVerse = usePrimarySelectedVerseId();
-  return useVerseAnnotations(selectedVerse ?? null);
-}
-
-export function useAnnotationVerseIds(annotationId: string | null) {
-  const { data } = useLiveQuery({
-    query: (query) => {
-      if (!annotationId) return undefined;
-      return query
-        .from({ annotation: annotationCollectionOptions })
-        .where(({ annotation }) => eq(annotation.id, annotationId))
-        .select(({ annotation }) => ({ verses: annotation.verses }));
-    },
+  const annotations = useVerseAnnotations(selectedVerse ?? null);
+  const id = readerRoute.useSearch({ select: (search) => search.annotation });
+  // A recommendation may not belong to the reader's self/followed collection.
+  const { data: opened } = useQuery<AnnotationRecord>({
+    queryKey: openedFeedAnnotationKey(id),
+    queryFn: skipToken,
   });
-  return data?.[0]?.verses ?? [];
+  if (
+    opened &&
+    selectedVerse &&
+    opened.verses.includes(selectedVerse) &&
+    !annotations.some((item) => item.id === id)
+  ) {
+    return [opened, ...annotations];
+  }
+  return annotations;
 }
 
 export function useVerseIncludedInOpenAnnotation(verseId: VerseId) {

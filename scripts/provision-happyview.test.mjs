@@ -40,7 +40,9 @@ it('installs v3 plugins and provisions TypeScript hooks before backfill', async 
     const body = text ? JSON.parse(text) : undefined;
     calls.push({ path: request.url, method: request.method, body });
     response.setHeader('content-type', 'application/json');
-    if (request.url === '/api/admin/settings/xrpc-proxy') {
+    if (request.url === '/api/config') {
+      response.end(JSON.stringify({ version: '3.0.0-beta.51' }));
+    } else if (request.url === '/api/admin/settings/xrpc-proxy') {
       response.end(
         JSON.stringify({
           mode: 'open',
@@ -58,7 +60,7 @@ it('installs v3 plugins and provisions TypeScript hooks before backfill', async 
         JSON.stringify({
           id: body.registry.name,
           capabilities: { declared: [] },
-          registry: { version: '1.0.0-beta.1' },
+          registry: { version: '1.0.0-beta.3' },
         }),
       );
     } else if (request.url === '/api/admin/api-clients') {
@@ -87,6 +89,18 @@ it('installs v3 plugins and provisions TypeScript hooks before backfill', async 
       'happyview-db',
       'happyview-http',
     ]);
+    const previews = calls.filter(
+      (call) => call.path === '/api/admin/plugins/preview',
+    );
+    expect(previews).toHaveLength(3);
+    for (const [index, preview] of previews.entries()) {
+      expect(preview.body.registry.version).toBe('1.0.0-beta.3');
+      expect(preview.body.registry).not.toHaveProperty('channel');
+      expect(pluginInstalls[index].body.registry).toEqual({
+        ...preview.body.registry,
+        expected_version: '1.0.0-beta.3',
+      });
+    }
     expect(calls.indexOf(pluginInstalls[2])).toBeLessThan(
       calls.indexOf(scriptCalls[0]),
     );
@@ -96,6 +110,7 @@ it('installs v3 plugins and provisions TypeScript hooks before backfill', async 
     expect(hooks.map((call) => call.body.id)).toEqual([
       'record.index:com.marginsbible.annotation',
       'record.index:com.marginsbible.follow',
+      'record.index:com.marginsbible.like',
     ]);
     const firstBackfill = calls.findIndex((call) => call.body?.backfill);
     for (const hook of hooks) {
@@ -167,7 +182,9 @@ it('updates the configured public client instead of creating another', async () 
     const body = text ? JSON.parse(text) : undefined;
     calls.push({ path: request.url, method: request.method, body });
     response.setHeader('content-type', 'application/json');
-    if (request.url === '/api/admin/settings/xrpc-proxy') {
+    if (request.url === '/api/config') {
+      response.end(JSON.stringify({ version: '3.0.0-beta.51' }));
+    } else if (request.url === '/api/admin/settings/xrpc-proxy') {
       response.end(
         JSON.stringify({ mode: 'open', nsids: [], routing: 'serviceproxy' }),
       );
@@ -224,7 +241,14 @@ it('updates the configured public client instead of creating another', async () 
   }
 });
 
-it('refuses plugins that request unexpected capabilities', async () => {
+it.each([
+  {
+    reason: 'unexpected capabilities',
+    declared: [{ name: 'database:write' }],
+    version: '1.0.0-beta.3',
+  },
+  { reason: 'a different version', declared: [], version: '1.0.0-beta.4' },
+])('refuses a plugin preview with $reason', async ({ declared, version }) => {
   const calls = [];
   const server = createServer(async (request, response) => {
     let text = '';
@@ -232,7 +256,9 @@ it('refuses plugins that request unexpected capabilities', async () => {
     const body = text ? JSON.parse(text) : undefined;
     calls.push({ path: request.url, method: request.method });
     response.setHeader('content-type', 'application/json');
-    if (request.url === '/api/admin/settings/xrpc-proxy') {
+    if (request.url === '/api/config') {
+      response.end(JSON.stringify({ version: '3.0.0-beta.51' }));
+    } else if (request.url === '/api/admin/settings/xrpc-proxy') {
       response.end(
         JSON.stringify({ mode: 'open', nsids: [], routing: 'serviceproxy' }),
       );
@@ -245,14 +271,15 @@ it('refuses plugins that request unexpected capabilities', async () => {
       response.end(
         JSON.stringify({
           id: body.registry.name,
-          capabilities: { declared: [{ name: 'database:write' }] },
-          registry: { version: '1.0.0-beta.1' },
+          capabilities: { declared },
+          registry: { version },
         }),
       );
     } else {
       response.end('{}');
     }
   });
+
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
@@ -274,3 +301,33 @@ it('refuses plugins that request unexpected capabilities', async () => {
     );
   }
 });
+
+it.each(['2.15.0', '3.0.0-beta.40'])(
+  'rejects incompatible HappyView %s before changing its configuration',
+  async (version) => {
+    const calls = [];
+    const server = createServer((request, response) => {
+      calls.push({ path: request.url, method: request.method });
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify({ version }));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const { code, output } = await runProvisioning(server.address().port);
+      expect(code).not.toBe(0);
+      expect(output).toContain('Margins requires HappyView 3.0.0-beta.51');
+      expect(output).toContain(version);
+      expect(calls.map((call) => call.path)).toEqual([
+        '/health',
+        '/api/config',
+      ]);
+      expect(calls.every((call) => call.method === 'GET')).toBe(true);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  },
+);

@@ -44,7 +44,7 @@ const listMyAnnotationsSchema = z.object({
   cursor: z.string().optional(),
 });
 
-const listFollowingAnnotationsSchema = z.object({
+const listFeedSchema = z.object({
   cursor: z.string().min(1).max(4096).optional(),
 });
 
@@ -142,12 +142,26 @@ export async function listMyAnnotationsPage({
   return { ...snapshot, cursor: page.cursor };
 }
 
+export async function listRecommendedAnnotationsPage({
+  data,
+}: {
+  data: z.input<typeof listFeedSchema>;
+}): Promise<{ annotations: FollowedAnnotation[]; cursor?: string }> {
+  const { cursor } = listFeedSchema.parse(data);
+  const page = await fetchXrpcRecordPage(
+    null,
+    marginsbible.annotation.listRecommended.$nsid,
+    cursor ? { cursor } : {},
+  );
+  return { ...parseAnnotationRecords(page.records), cursor: page.cursor };
+}
+
 export async function listFollowingAnnotationsPage({
   data,
 }: {
-  data: z.input<typeof listFollowingAnnotationsSchema>;
+  data: z.input<typeof listFeedSchema>;
 }): Promise<{ annotations: FollowedAnnotation[]; cursor?: string }> {
-  const { cursor } = listFollowingAnnotationsSchema.parse(data);
+  const { cursor } = listFeedSchema.parse(data);
   const session = await getHappyViewSession();
   if (!session) return { annotations: [] };
 

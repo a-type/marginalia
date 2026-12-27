@@ -47,7 +47,7 @@ export default defineRailway(() => {
   });
 
   const happyview = service('happyview', {
-    source: image('ghcr.io/gamesgamesgamesgamesgames/happyview:3.0.0-beta.40'),
+    source: image('ghcr.io/gamesgamesgamesgamesgames/happyview:3.0.0-beta.51'),
     replicas: { sfo: 1 },
     volumeMounts: {
       '/data': happyviewData,

@@ -11,13 +11,14 @@ import { z } from 'zod';
 
 const Annotation = marginsbible.annotation;
 const Follow = marginsbible.follow;
+const Like = marginsbible.like;
 
-export const collections: string[] = [Annotation.$nsid, Follow.$nsid];
+export const collections = [Annotation.$nsid, Follow.$nsid, Like.$nsid];
 
 export const eventSchema = z
   .object({
     uri: z.string(),
-    collection: z.enum([Annotation.$nsid, Follow.$nsid]),
+    collection: z.enum(collections),
     action: z.enum(['create', 'update', 'delete']),
     record: z.unknown().optional(),
   })
@@ -42,8 +43,7 @@ const feedCursorSchema = z.tuple([
   z.string().startsWith('at://').max(2048),
 ]);
 
-const followingQuerySchema = z.object({
-  callerDid: z.string().refine(isValidDid, 'Invalid caller DID'),
+const feedQuerySchema = z.object({
   limit: z.number().int().min(1).max(100).default(20),
   cursor: z
     .string()
@@ -51,6 +51,10 @@ const followingQuerySchema = z.object({
     .max(4096)
     .transform((value) => feedCursorSchema.parse(JSON.parse(value)))
     .optional(),
+});
+
+const followingQuerySchema = feedQuerySchema.extend({
+  callerDid: z.string().refine(isValidDid, 'Invalid caller DID'),
 });
 
 function readAnnotationRow(row: { uri?: unknown; record?: unknown }) {
@@ -98,6 +102,13 @@ export class IndexStore {
       );
       CREATE INDEX IF NOT EXISTS follows_by_author
         ON follows(author_did, subject_did);
+      CREATE TABLE IF NOT EXISTS likes (
+        uri TEXT PRIMARY KEY,
+        author_did TEXT NOT NULL,
+        annotation_uri TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS likes_by_annotation
+        ON likes(annotation_uri, author_did);
       CREATE TABLE IF NOT EXISTS state (
         id INTEGER PRIMARY KEY CHECK(id = 1),
         ready INTEGER NOT NULL DEFAULT 0,
@@ -142,6 +153,20 @@ export class IndexStore {
 
   private apply(event: RecordEvent) {
     const authorDid = event.uri.slice(5).split('/')[0];
+    if (event.collection === Like.$nsid) {
+      this.db.prepare('DELETE FROM likes WHERE uri = ?').run(event.uri);
+      if (event.action === 'delete') return;
+      const parsed = Like.$safeParse(event.record);
+      if (!parsed.success) {
+        console.warn('Excluding invalid like from index', event.uri, parsed);
+        return;
+      }
+      // Likes can arrive before their subject, including during rebuilds.
+      this.db
+        .prepare('INSERT INTO likes VALUES (?, ?, ?)')
+        .run(event.uri, authorDid, parsed.value.subject.uri);
+      return;
+    }
     if (event.collection === Follow.$nsid) {
       this.db.prepare('DELETE FROM follows WHERE uri = ?').run(event.uri);
       if (event.action === 'delete') return;
@@ -245,14 +270,37 @@ export class IndexStore {
          LIMIT ?`,
       )
       .all(callerDid, callerDid, ...(cursor ?? []), limit + 1);
-    const records = rows.slice(0, limit).map(readAnnotationRow);
-    const last = rows[limit - 1];
-    return {
-      records,
-      ...(rows.length > limit && {
-        cursor: JSON.stringify([last.instant, last.uri]),
-      }),
-    };
+    return feedPage(rows, limit);
+  }
+
+  listRecommended(input: unknown) {
+    const { limit, cursor } = feedQuerySchema.parse(input);
+    if (!this.ready) throw new IndexNotReadyError();
+    // One day per doubling of (1 + likes). Omitting the common "now"
+    // term keeps cursor scores stable as time passes.
+    const rows = this.db
+      .prepare(
+        `WITH ranked AS (
+           SELECT a.uri, julianday(a.created_at) + log2(1 + (
+             SELECT count(DISTINCT l.author_did) FROM likes l
+             WHERE l.annotation_uri = a.uri AND l.author_did <> a.author_did
+           )) AS instant
+           FROM annotations a
+           WHERE julianday(a.created_at) <= julianday('now')
+             AND EXISTS (
+               SELECT 1 FROM annotation_chapters c WHERE c.annotation_uri = a.uri
+             )
+         ), page AS (
+           SELECT uri, instant FROM ranked
+           ${cursor ? 'WHERE (instant, uri) < (?, ?)' : ''}
+           ORDER BY instant DESC, uri DESC LIMIT ?
+         )
+         SELECT page.uri, page.instant, a.record FROM page
+         JOIN annotations a ON a.uri = page.uri
+         ORDER BY page.instant DESC, page.uri DESC`,
+      )
+      .all(...(cursor ?? []), limit + 1);
+    return feedPage(rows, limit);
   }
 
   startRebuild() {
@@ -295,7 +343,9 @@ export class IndexStore {
           'Records changed during the offset-paginated HappyView export. Retry with ingestion and backfills paused.',
         );
       }
-      this.db.exec('DELETE FROM annotations; DELETE FROM follows;');
+      this.db.exec(
+        'DELETE FROM annotations; DELETE FROM follows; DELETE FROM likes;',
+      );
       for (const row of this.db
         .prepare('SELECT event FROM rebuild_records')
         .iterate()) {
@@ -313,6 +363,17 @@ export class IndexStore {
   close() {
     this.db.close();
   }
+}
+
+function feedPage(rows: Record<string, unknown>[], limit: number) {
+  const records = rows.slice(0, limit).map(readAnnotationRow);
+  const last = rows[limit - 1];
+  return {
+    records,
+    ...(rows.length > limit && {
+      cursor: JSON.stringify([last.instant, last.uri]),
+    }),
+  };
 }
 
 export class IndexNotReadyError extends Error {
