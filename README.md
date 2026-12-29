@@ -388,9 +388,10 @@ In Railway, run the command **inside the private network**, for
 example from an SSH shell in the indexer service:
 
 ```sh
-HAPPYVIEW_BASE_URL=http://happyview.railway.internal:3000/api \
-HAPPYVIEW_ADMIN_KEY='<admin key with records:read>' \
-ANNOTATION_INDEXER_URL=http://127.0.0.1:3000 \
+# In prod, these variables are already set in the indexer container
+# HAPPYVIEW_BASE_URL=http://happyview.railway.internal:3000/api \
+# HAPPYVIEW_ADMIN_KEY='<admin key with records:read>' \
+# ANNOTATION_INDEXER_URL=http://127.0.0.1:3000 \
 node src/rebuild-main.ts
 ```
 
